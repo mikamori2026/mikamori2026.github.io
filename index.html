@@ -1,0 +1,1978 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>平法识图小助手 · 平法识图智能体</title>
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2rem; }
+
+      :root {
+        --bg: #e9eff4;
+        --ink: #122539;
+        --muted: #41586c;
+        --accent: #b34d14;
+        --accent-ink: #ffffff;
+        --ok: #146c38;
+        --bad: #a02c20;
+        --navy-deep: #16324f;
+        --glass: rgba(255,255,255,.66);
+        --glass-strong: rgba(255,255,255,.8);
+        --glass-soft: rgba(255,255,255,.45);
+        --glass-edge: rgba(255,255,255,.75);
+        --glass-shadow: 0 10px 34px rgba(22,50,79,.14), 0 2px 8px rgba(22,50,79,.08);
+        --glass-inset: inset 0 1px 0 rgba(255,255,255,.85), inset 0 -1px 0 rgba(255,255,255,.25), inset 1px 0 0 rgba(255,255,255,.35);
+        --field: rgba(255,255,255,.55);
+        --surface-2: rgba(255,255,255,.5);
+        --seg-bg: rgba(255,255,255,.5);
+        --radius: 20px;
+        --spring: cubic-bezier(.34,1.45,.5,1);
+        color-scheme: light dark;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0a121c;
+          --ink: #eef4fa;
+          --muted: #b3c4d4;
+          --accent: #f0924f;
+          --ok: #5cc985;
+          --bad: #ef9a8d;
+          --glass: rgba(23,38,55,.62);
+          --glass-strong: rgba(28,46,66,.78);
+          --glass-soft: rgba(23,38,55,.42);
+          --glass-edge: rgba(160,200,235,.32);
+          --glass-shadow: 0 12px 36px rgba(0,0,0,.42), 0 2px 8px rgba(0,0,0,.3);
+          --glass-inset: inset 0 1px 0 rgba(190,220,250,.28), inset 0 -1px 0 rgba(0,0,0,.25), inset 1px 0 0 rgba(190,220,250,.12);
+          --field: rgba(10,20,32,.5);
+          --surface-2: rgba(10,20,32,.45);
+          --seg-bg: rgba(30,50,72,.55);
+        }
+      }
+
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+        font-size: 16px;
+        line-height: 1.65;
+        overflow-x: hidden;
+      }
+      .mono { font-family: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .01em; }
+
+      /* ---------- ambient background scene (what the glass refracts) ---------- */
+      .bg-scene { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none;
+        background:
+          radial-gradient(1100px 700px at 85% -10%, rgba(255,205,160,.5), transparent 60%),
+          radial-gradient(900px 650px at -10% 30%, rgba(126,195,240,.5), transparent 62%),
+          radial-gradient(1000px 800px at 55% 110%, rgba(140,225,195,.42), transparent 62%),
+          linear-gradient(168deg, #f2f6fa 0%, #e6eef5 46%, #eef4ee 100%);
+      }
+      @media (prefers-color-scheme: dark) {
+        .bg-scene {
+          background:
+            radial-gradient(1100px 700px at 85% -10%, rgba(214,120,50,.28), transparent 60%),
+            radial-gradient(900px 650px at -10% 30%, rgba(50,110,170,.4), transparent 62%),
+            radial-gradient(1000px 800px at 55% 110%, rgba(30,120,90,.3), transparent 62%),
+            linear-gradient(168deg, #0d1622 0%, #0a121c 55%, #0b1512 100%);
+        }
+      }
+      .bg-scene .orb { position: absolute; border-radius: 50%; filter: blur(46px); opacity: .8; will-change: transform; }
+      .bg-scene .o1 { width: 340px; height: 340px; left: -90px; top: 12%; background: radial-gradient(circle at 35% 35%, #a5d8ff, #5aa9e6 70%); animation: drift1 26s ease-in-out infinite alternate; }
+      .bg-scene .o2 { width: 300px; height: 300px; right: -80px; top: 38%; background: radial-gradient(circle at 35% 35%, #ffe0bd, #f5a55c 70%); animation: drift2 32s ease-in-out infinite alternate; }
+      .bg-scene .o3 { width: 380px; height: 380px; left: 34%; bottom: -190px; background: radial-gradient(circle at 35% 35%, #c2f2dd, #5fc493 70%); animation: drift1 38s ease-in-out infinite alternate-reverse; }
+      .bg-scene .beam { position: absolute; left: 0; right: 0; height: 130px; top: 58%;
+        background: linear-gradient(100deg, transparent, rgba(255,255,255,.34) 42%, rgba(255,255,255,.1) 60%, transparent);
+        transform: skewY(-7deg); filter: blur(6px); }
+      .bg-scene .grid { position: absolute; inset: 0; opacity: .16;
+        background-image: linear-gradient(rgba(22,50,79,.35) 1px, transparent 1px), linear-gradient(90deg, rgba(22,50,79,.35) 1px, transparent 1px);
+        background-size: 56px 56px;
+        -webkit-mask-image: radial-gradient(75% 55% at 50% 0%, #000 30%, transparent 100%);
+                mask-image: radial-gradient(75% 55% at 50% 0%, #000 30%, transparent 100%); }
+      @keyframes drift1 { from { transform: translate3d(0,0,0) scale(1); } to { transform: translate3d(56px,-38px,0) scale(1.1); } }
+      @keyframes drift2 { from { transform: translate3d(0,0,0) scale(1.05); } to { transform: translate3d(-48px,44px,0) scale(.94); } }
+      @media (prefers-reduced-motion: reduce) {
+        .bg-scene .orb { animation: none; }
+        html { scroll-behavior: auto; }
+      }
+
+      /* ---------- glass primitives ---------- */
+      .glass {
+        position: relative;
+        background: linear-gradient(135deg, var(--glass-strong), var(--glass) 55%, var(--glass-soft));
+        -webkit-backdrop-filter: blur(20px) saturate(170%);
+        backdrop-filter: blur(20px) saturate(170%);
+        border: 1px solid var(--glass-edge);
+        box-shadow: var(--glass-inset), var(--glass-shadow);
+      }
+      /* specular edge: bright top-left rim fading along the border */
+      .glass::before {
+        content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+        padding: 1px;
+        background: linear-gradient(135deg, rgba(255,255,255,.95), rgba(255,255,255,.12) 38%, rgba(255,255,255,0) 55%, rgba(255,255,255,.4) 88%, rgba(255,255,255,.7));
+        -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+        -webkit-mask-composite: xor; mask-composite: exclude;
+      }
+      /* pointer-tracked dynamic highlight */
+      .glass::after {
+        content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+        background: radial-gradient(340px circle at var(--mx, 50%) var(--my, -20%), rgba(255,255,255,.5), rgba(255,255,255,.12) 42%, transparent 68%);
+        opacity: var(--hl, 0); transition: opacity .35s ease;
+      }
+      @media (prefers-color-scheme: dark) {
+        .glass::after { background: radial-gradient(340px circle at var(--mx, 50%) var(--my, -20%), rgba(190,225,255,.22), rgba(190,225,255,.06) 42%, transparent 68%); }
+      }
+
+      /* ---------- header + tabs ---------- */
+      header.topbar {
+        position: sticky; top: 0; z-index: 40;
+        color: var(--ink);
+        padding: calc(10px + env(safe-area-inset-top)) 14px 10px;
+        background: linear-gradient(160deg, rgba(255,255,255,.55), rgba(255,255,255,.28));
+        -webkit-backdrop-filter: blur(22px) saturate(180%);
+        backdrop-filter: blur(22px) saturate(180%);
+        border-bottom: 1px solid var(--glass-edge);
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.7), 0 10px 30px rgba(22,50,79,.12);
+      }
+      @media (prefers-color-scheme: dark) {
+        header.topbar { background: linear-gradient(160deg, rgba(30,50,74,.6), rgba(16,28,42,.45)); box-shadow: inset 0 1px 0 rgba(190,220,250,.22), 0 10px 30px rgba(0,0,0,.35); }
+      }
+      .topbar .brand { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; max-width: 760px; margin: 0 auto; }
+      .topbar .brand h1 { font-size: 19px; margin: 0; font-weight: 800; letter-spacing: .02em; }
+      .topbar .brand span { font-size: 12.5px; color: var(--muted); font-weight: 600; }
+      nav.tabs {
+        display: flex; gap: 4px; margin: 10px auto 0; max-width: 760px; padding: 4px;
+        overflow-x: auto; scrollbar-width: none;
+        background: rgba(255,255,255,.32);
+        border: 1px solid var(--glass-edge); border-radius: 999px;
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.6), inset 0 -6px 14px rgba(22,50,79,.06);
+        -webkit-backdrop-filter: blur(14px) saturate(160%); backdrop-filter: blur(14px) saturate(160%);
+      }
+      @media (prefers-color-scheme: dark) { nav.tabs { background: rgba(10,20,32,.35); } }
+      nav.tabs::-webkit-scrollbar { display: none; }
+      nav.tabs button {
+        flex: 1 0 auto; min-height: 42px; padding: 8px 12px; position: relative;
+        background: transparent; color: var(--muted);
+        border: none; border-radius: 999px;
+        font-size: 15px; font-weight: 600; cursor: pointer; white-space: nowrap;
+        transition: color .25s ease, transform .3s var(--spring);
+      }
+      nav.tabs button:active { transform: scale(.95); }
+      nav.tabs button[aria-selected="true"] {
+        color: #fff; font-weight: 700;
+        background: linear-gradient(150deg, #2a5d8f, var(--navy-deep) 60%);
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.45), inset 0 -8px 14px rgba(0,0,0,.22), 0 6px 16px rgba(22,50,79,.35);
+      }
+
+      main { max-width: 760px; margin: 0 auto; padding: 20px 16px 56px; position: relative; }
+      .view { display: none; }
+      .view.active { display: block; animation: viewIn .45s var(--spring); }
+      @keyframes viewIn { from { opacity: 0; transform: translateY(10px) scale(.995); } to { opacity: 1; transform: none; } }
+      @media (prefers-reduced-motion: reduce) { .view.active { animation: none; } }
+
+      h2.sec { font-size: 21px; margin: 28px 0 6px; font-weight: 800; letter-spacing: .01em; }
+      h2.sec:first-child { margin-top: 4px; }
+      .sec-sub { color: var(--muted); font-size: 14.5px; margin: 0 0 14px; }
+      p { margin: 0 0 12px; }
+
+      .card {
+        position: relative; overflow: hidden;
+        background: linear-gradient(135deg, var(--glass-strong), var(--glass) 55%, var(--glass-soft));
+        -webkit-backdrop-filter: blur(20px) saturate(170%); backdrop-filter: blur(20px) saturate(170%);
+        border: 1px solid var(--glass-edge); border-radius: var(--radius);
+        box-shadow: var(--glass-inset), var(--glass-shadow);
+        padding: 18px; margin: 0 0 14px;
+      }
+      .card::before {
+        content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; padding: 1px;
+        background: linear-gradient(135deg, rgba(255,255,255,.95), rgba(255,255,255,.12) 38%, rgba(255,255,255,0) 55%, rgba(255,255,255,.4) 88%, rgba(255,255,255,.7));
+        -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+        -webkit-mask-composite: xor; mask-composite: exclude;
+      }
+      .card::after {
+        content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+        background: radial-gradient(340px circle at var(--mx, 50%) var(--my, -20%), rgba(255,255,255,.5), rgba(255,255,255,.12) 42%, transparent 68%);
+        opacity: var(--hl, 0); transition: opacity .35s ease;
+      }
+      @media (prefers-color-scheme: dark) {
+        .card::after { background: radial-gradient(340px circle at var(--mx, 50%) var(--my, -20%), rgba(190,225,255,.22), rgba(190,225,255,.06) 42%, transparent 68%); }
+      }
+      .card > * { position: relative; z-index: 1; }
+      .card h3 { margin: 0 0 8px; font-size: 17.5px; }
+      .basis { font-size: 13px; color: var(--muted); border-top: 1px dashed rgba(65,88,108,.4); padding-top: 8px; margin-top: 12px; }
+      .basis::before { content: "依据 "; font-weight: 700; color: var(--accent); }
+
+      /* ---------- home ---------- */
+      .hero {
+        position: relative; overflow: hidden; color: #fff;
+        border-radius: 26px; padding: 28px 22px 24px; margin-bottom: 18px;
+        background: linear-gradient(150deg, rgba(64,120,175,.82), rgba(22,50,79,.88) 58%, rgba(16,38,60,.92));
+        -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%);
+        border: 1px solid rgba(190,225,255,.45);
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.55), inset 0 -18px 34px rgba(0,0,0,.22), inset 14px 0 30px rgba(255,255,255,.08), 0 18px 44px rgba(22,50,79,.35);
+      }
+      .hero::before {
+        content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; padding: 1px;
+        background: linear-gradient(135deg, rgba(255,255,255,.95), rgba(255,255,255,.15) 40%, rgba(255,255,255,0) 58%, rgba(255,255,255,.5) 90%);
+        -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+        -webkit-mask-composite: xor; mask-composite: exclude;
+      }
+      .hero::after {
+        content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+        background:
+          radial-gradient(420px circle at var(--mx, 78%) var(--my, -10%), rgba(255,255,255,.34), transparent 62%),
+          radial-gradient(300px 190px at 88% -30px, rgba(255,214,170,.35), transparent 70%);
+        opacity: .9;
+      }
+      .hero > * { position: relative; z-index: 1; }
+      .hero .course { font-size: 13.5px; opacity: .85; margin: 0 0 6px; }
+      .hero h2 { font-size: 30px; line-height: 1.25; margin: 0 0 10px; font-weight: 800; letter-spacing: .01em; text-shadow: 0 2px 14px rgba(0,0,0,.25); }
+      .hero p.lead { font-size: 16px; opacity: .96; margin: 0 0 16px; }
+      .hero .meta { display: flex; flex-wrap: wrap; gap: 8px; font-size: 13.5px; }
+      .hero .meta span {
+        border: 1px solid rgba(255,255,255,.5); border-radius: 999px; padding: 4px 12px;
+        background: rgba(255,255,255,.14); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.4);
+      }
+      .btn {
+        display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+        min-height: 48px; padding: 10px 22px; border-radius: 999px; position: relative;
+        border: 1px solid var(--glass-edge);
+        background: linear-gradient(150deg, var(--glass-strong), var(--glass-soft));
+        -webkit-backdrop-filter: blur(14px) saturate(160%); backdrop-filter: blur(14px) saturate(160%);
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.8), inset 0 -6px 12px rgba(22,50,79,.07), 0 8px 20px rgba(22,50,79,.14);
+        color: var(--ink);
+        font-size: 16px; font-weight: 700; cursor: pointer; text-decoration: none;
+        transition: transform .38s var(--spring), box-shadow .25s ease, filter .2s ease;
+      }
+      .btn:hover { transform: translateY(-1px); filter: brightness(1.04); }
+      .btn:active { transform: scale(.95); transition-duration: .12s; }
+      .btn.primary {
+        background: linear-gradient(150deg, #e8792e, var(--accent) 62%);
+        border-color: rgba(255,205,160,.65); color: var(--accent-ink);
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.55), inset 0 -8px 14px rgba(90,35,0,.25), 0 10px 24px rgba(179,77,20,.35);
+      }
+      .btn.navy {
+        background: linear-gradient(150deg, #2a5d8f, var(--navy-deep) 62%); color: #fff;
+        border-color: rgba(190,225,255,.5);
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.45), inset 0 -8px 14px rgba(0,0,0,.25), 0 10px 24px rgba(22,50,79,.32);
+      }
+      .btn.block { width: 100%; }
+      .btn:disabled { opacity: .45; cursor: default; transform: none; }
+      .hero .btn.primary { margin-top: 4px; }
+      .hero .btn:not(.primary) { color: #fff; background: rgba(255,255,255,.14); border-color: rgba(255,255,255,.55); box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 8px 20px rgba(0,0,0,.18); }
+
+      .feat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 6px; }
+      @media (max-width: 430px) { .feat-grid { grid-template-columns: 1fr; } }
+      .feat {
+        text-align: left; color: var(--ink); cursor: pointer; min-height: 44px;
+        position: relative; overflow: hidden; padding: 17px;
+        border-radius: var(--radius);
+        background: linear-gradient(135deg, var(--glass-strong), var(--glass) 55%, var(--glass-soft));
+        -webkit-backdrop-filter: blur(18px) saturate(165%); backdrop-filter: blur(18px) saturate(165%);
+        border: 1px solid var(--glass-edge);
+        box-shadow: var(--glass-inset), var(--glass-shadow);
+        transition: transform .4s var(--spring), box-shadow .3s ease;
+      }
+      .feat::before {
+        content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; padding: 1px;
+        background: linear-gradient(135deg, rgba(255,255,255,.95), rgba(255,255,255,.12) 38%, rgba(255,255,255,0) 55%, rgba(255,255,255,.4) 88%, rgba(255,255,255,.7));
+        -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+        -webkit-mask-composite: xor; mask-composite: exclude;
+      }
+      .feat::after {
+        content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+        background: radial-gradient(300px circle at var(--mx, 50%) var(--my, -20%), rgba(255,255,255,.5), transparent 65%);
+        opacity: var(--hl, 0); transition: opacity .35s ease;
+      }
+      .feat:hover { transform: translateY(-2px); }
+      .feat:active { transform: scale(.97); }
+      .feat b { display: block; font-size: 17px; margin-bottom: 4px; position: relative; z-index: 1; }
+      .feat span { font-size: 14px; color: var(--muted); line-height: 1.55; display: block; position: relative; z-index: 1; }
+      .feat .go { color: var(--accent); font-weight: 700; font-size: 14px; margin-top: 8px; }
+
+      .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+      .chip {
+        border: 1px solid var(--glass-edge); border-radius: 999px; padding: 6px 14px; font-size: 14px;
+        background: linear-gradient(150deg, var(--glass-strong), var(--glass-soft));
+        -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.7);
+      }
+      ul.plain { margin: 0; padding-left: 20px; }
+      ul.plain li { margin-bottom: 6px; }
+      .members { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 18px; font-size: 15px; }
+      @media (max-width: 430px) { .members { grid-template-columns: 1fr; } }
+      .members div b { margin-right: 6px; }
+      .members div span { color: var(--muted); font-size: 13.5px; }
+
+      /* ---------- segmented annotation ---------- */
+      .comp-switch { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+      .comp-switch button {
+        min-height: 44px; padding: 8px 18px; border-radius: 999px; cursor: pointer;
+        border: 1px solid var(--glass-edge); color: var(--ink);
+        background: linear-gradient(150deg, var(--glass-strong), var(--glass-soft));
+        -webkit-backdrop-filter: blur(12px) saturate(160%); backdrop-filter: blur(12px) saturate(160%);
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.75), 0 6px 16px rgba(22,50,79,.1);
+        font-size: 15.5px; font-weight: 600;
+        transition: transform .38s var(--spring), background .25s ease, color .25s ease;
+      }
+      .comp-switch button:active { transform: scale(.93); }
+      .comp-switch button[aria-pressed="true"] {
+        background: linear-gradient(150deg, #2a5d8f, var(--navy-deep) 62%); color: #fff; border-color: rgba(190,225,255,.5);
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.45), inset 0 -8px 14px rgba(0,0,0,.22), 0 8px 20px rgba(22,50,79,.3);
+      }
+
+      .anno-box {
+        position: relative; overflow: hidden; padding: 18px; margin-bottom: 14px; border-radius: var(--radius);
+        background: linear-gradient(135deg, var(--glass-strong), var(--glass) 55%, var(--glass-soft));
+        -webkit-backdrop-filter: blur(20px) saturate(170%); backdrop-filter: blur(20px) saturate(170%);
+        border: 1px solid var(--glass-edge); box-shadow: var(--glass-inset), var(--glass-shadow);
+      }
+      .anno-box::before {
+        content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; padding: 1px;
+        background: linear-gradient(135deg, rgba(255,255,255,.95), rgba(255,255,255,.12) 38%, rgba(255,255,255,0) 55%, rgba(255,255,255,.4) 88%, rgba(255,255,255,.7));
+        -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+        -webkit-mask-composite: xor; mask-composite: exclude;
+      }
+      .anno-box > * { position: relative; z-index: 1; }
+      .anno-title { font-size: 14px; color: var(--muted); margin: 0 0 10px; }
+      .anno-line { display: flex; flex-wrap: wrap; gap: 6px; align-items: stretch; }
+      .seg {
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        font-size: 19px; font-weight: 700; line-height: 1.3;
+        background: linear-gradient(150deg, var(--glass-strong), var(--seg-bg));
+        -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+        color: var(--ink);
+        border: 1px solid var(--glass-edge); border-radius: 14px;
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.8), 0 4px 12px rgba(22,50,79,.1);
+        padding: 10px 12px; min-height: 48px; cursor: pointer;
+        transition: transform .38s var(--spring), background .25s ease, color .25s ease, box-shadow .25s ease;
+      }
+      button.seg:active { transform: scale(.93); }
+      .seg.on {
+        background: linear-gradient(150deg, #2a5d8f, var(--navy-deep) 65%); color: #fff;
+        border-color: var(--accent);
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.5), inset 0 -8px 14px rgba(0,0,0,.25), 0 0 0 2px var(--accent), 0 10px 22px rgba(22,50,79,.32);
+        transform: translateY(-2px) scale(1.03);
+      }
+      .seg-hint { font-size: 13.5px; color: var(--muted); margin: 12px 0 0; }
+      .explain {
+        position: relative; overflow: hidden; padding: 16px 18px; margin-bottom: 14px; border-radius: var(--radius);
+        background: linear-gradient(135deg, var(--glass-strong), var(--glass) 60%, var(--glass-soft));
+        -webkit-backdrop-filter: blur(20px) saturate(170%); backdrop-filter: blur(20px) saturate(170%);
+        border: 1px solid var(--glass-edge);
+        box-shadow: var(--glass-inset), var(--glass-shadow), inset 5px 0 0 var(--accent);
+      }
+      .explain .e-name { font-size: 18px; font-weight: 700; margin: 0 0 4px; }
+      .explain .e-code { font-family: ui-monospace, Menlo, Consolas, monospace; color: var(--accent); font-weight: 700; }
+      .explain p { margin: 0 0 6px; font-size: 15.5px; }
+      .explain .basis { margin-top: 10px; }
+
+      /* ---------- SVG diagrams ---------- */
+      .diagram-wrap {
+        position: relative; overflow: hidden; padding: 16px; margin-bottom: 14px; border-radius: var(--radius);
+        background: linear-gradient(135deg, var(--glass-strong), var(--glass) 55%, var(--glass-soft));
+        -webkit-backdrop-filter: blur(20px) saturate(170%); backdrop-filter: blur(20px) saturate(170%);
+        border: 1px solid var(--glass-edge); box-shadow: var(--glass-inset), var(--glass-shadow);
+      }
+      .diagram-wrap::before {
+        content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; padding: 1px;
+        background: linear-gradient(135deg, rgba(255,255,255,.95), rgba(255,255,255,.12) 38%, rgba(255,255,255,0) 55%, rgba(255,255,255,.4) 88%, rgba(255,255,255,.7));
+        -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+        -webkit-mask-composite: xor; mask-composite: exclude;
+      }
+      .diagram-wrap > * { position: relative; z-index: 1; }
+      .diagram-wrap h3 { margin: 0 0 4px; font-size: 17px; }
+      .diagram-wrap .d-sub { color: var(--muted); font-size: 13.5px; margin: 0 0 10px; }
+      .diagram { display: block; margin: 0 auto; max-width: 340px; width: 100%; height: auto; }
+      .diagram .part { cursor: pointer; }
+      .diagram .part .hot { opacity: 0; transition: opacity .25s ease; }
+      .diagram .part.on .hot { opacity: .28; }
+      .d-caption { border-top: 1px dashed rgba(65,88,108,.4); margin-top: 12px; padding-top: 10px; font-size: 15px; }
+      .d-caption b { color: var(--accent); }
+      .conc { fill: rgba(255,255,255,.35); stroke: var(--muted); stroke-width: 2; }
+      @media (prefers-color-scheme: dark) { .conc { fill: rgba(20,36,54,.4); } }
+      .stir { fill: none; stroke: var(--accent); stroke-width: 3; }
+      .bar { fill: var(--navy-deep); }
+      @media (prefers-color-scheme: dark) { .bar { fill: #cfe2f2; } }
+      .bar-side { fill: var(--accent); }
+      .hot { fill: var(--accent); }
+      .dlabel { font-size: 12.5px; fill: var(--muted); }
+
+      /* ---------- guide ---------- */
+      .steps { list-style: none; margin: 0; padding: 0; counter-reset: st; }
+      .steps li {
+        display: flex; gap: 14px; padding: 15px 16px; margin-bottom: 10px; border-radius: var(--radius);
+        position: relative; overflow: hidden;
+        background: linear-gradient(135deg, var(--glass-strong), var(--glass) 55%, var(--glass-soft));
+        -webkit-backdrop-filter: blur(18px) saturate(165%); backdrop-filter: blur(18px) saturate(165%);
+        border: 1px solid var(--glass-edge); box-shadow: var(--glass-inset), var(--glass-shadow);
+      }
+      .steps .no {
+        flex: 0 0 34px; width: 34px; height: 34px; border-radius: 50%;
+        background: linear-gradient(150deg, #2a5d8f, var(--navy-deep) 65%); color: #fff; font-weight: 700;
+        display: flex; align-items: center; justify-content: center; font-size: 16px; margin-top: 2px;
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.5), inset 0 -6px 10px rgba(0,0,0,.25), 0 6px 14px rgba(22,50,79,.3);
+      }
+      .steps b { display: block; font-size: 16.5px; margin-bottom: 2px; }
+      .steps span { color: var(--muted); font-size: 14.5px; }
+      .steps li div span { color: var(--muted); }
+
+      /* ---------- calc ---------- */
+      .calc-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+      .calc-result { font-size: 22px; font-weight: 800; color: var(--accent); white-space: nowrap; }
+      .calc-result small { font-size: 13px; color: var(--muted); font-weight: 600; }
+      .calc-steps { margin-top: 6px; }
+      .calc-step {
+        display: none; border-top: 1px dashed rgba(65,88,108,.4); padding: 11px 2px; font-size: 15.5px;
+      }
+      .calc-step.show { display: block; animation: stepIn .4s var(--spring); }
+      @keyframes stepIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+      @media (prefers-reduced-motion: reduce) { .calc-step.show { animation: none; } }
+      .calc-step .f {
+        display: block; font-family: ui-monospace, Menlo, Consolas, monospace;
+        background: var(--field); border: 1px solid var(--glass-edge); border-radius: 12px;
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.6), inset 0 2px 8px rgba(22,50,79,.06);
+        padding: 9px 12px; margin-top: 6px;
+        font-size: 15.5px; white-space: normal; overflow-wrap: anywhere;
+      }
+      .calc-step.final { font-weight: 700; }
+      .calc-step.final .f {
+        background: linear-gradient(150deg, rgba(255,224,196,.85), rgba(250,234,221,.7)); color: var(--ink); font-weight: 700;
+        border-color: rgba(240,180,130,.6);
+      }
+      @media (prefers-color-scheme: dark) {
+        .calc-step.final .f { background: linear-gradient(150deg, rgba(90,52,26,.75), rgba(51,36,26,.7)); }
+      }
+      .calc-ctrl { display: flex; gap: 10px; align-items: center; margin-top: 12px; flex-wrap: wrap; }
+      .calc-ctrl .prog { font-size: 13.5px; color: var(--muted); }
+      .badge {
+        display: inline-block; font-size: 12.5px; font-weight: 700; border-radius: 999px;
+        padding: 3px 11px; vertical-align: middle;
+        border: 1px solid var(--glass-edge);
+        -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.6);
+      }
+      .badge.ok { background: rgba(196,238,210,.75); color: var(--ok); }
+      .badge.warn { background: rgba(250,214,208,.8); color: var(--bad); }
+      .badge.info { background: var(--field); color: var(--muted); }
+      @media (prefers-color-scheme: dark) {
+        .badge.ok { background: rgba(23,51,37,.8); }
+        .badge.warn { background: rgba(56,32,28,.85); }
+      }
+
+      .inputs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 12px 0 4px; }
+      @media (max-width: 430px) { .inputs { grid-template-columns: 1fr; } }
+      .inputs label { font-size: 13.5px; color: var(--muted); display: block; }
+      .inputs input {
+        width: 100%; margin-top: 4px; min-height: 46px; padding: 8px 12px; font-size: 17px;
+        border: 1px solid var(--glass-edge); border-radius: 14px;
+        background: var(--field); color: var(--ink);
+        box-shadow: inset 0 2px 8px rgba(22,50,79,.08), inset 0 -1px 0 rgba(255,255,255,.5);
+        -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+        font-family: ui-monospace, Menlo, Consolas, monospace;
+        transition: box-shadow .25s ease, border-color .25s ease;
+      }
+      .inputs input:focus { outline: none; border-color: var(--accent); box-shadow: inset 0 2px 8px rgba(22,50,79,.06), 0 0 0 3px rgba(179,77,20,.22); }
+      .live-formula {
+        font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 16.5px;
+        background: var(--field); border: 1px solid var(--glass-edge); border-radius: 14px;
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.6), inset 0 2px 10px rgba(22,50,79,.05);
+        padding: 12px 14px; margin-top: 10px;
+        white-space: normal; overflow-wrap: anywhere;
+      }
+      .live-warn {
+        margin-top: 10px; border: 1.5px solid var(--bad);
+        background: rgba(250,214,208,.72); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+        color: var(--ink); border-radius: 14px; padding: 11px 13px; font-size: 14.5px;
+      }
+      @media (prefers-color-scheme: dark) { .live-warn { background: rgba(56,32,28,.75); } }
+      .live-result { font-size: 24px; font-weight: 800; margin-top: 8px; }
+      .live-result em { font-style: normal; color: var(--accent); }
+
+      .vs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; }
+      @media (max-width: 430px) { .vs { grid-template-columns: 1fr; } }
+      .vs .col {
+        border: 1px solid var(--glass-edge); border-radius: 16px; padding: 14px;
+        -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.65);
+      }
+      .vs .col.bad { border-color: rgba(160,44,32,.55); background: rgba(250,214,208,.6); }
+      .vs .col.good { border-color: rgba(20,108,56,.5); background: rgba(196,238,210,.55); }
+      @media (prefers-color-scheme: dark) {
+        .vs .col.bad { background: rgba(56,32,28,.6); }
+        .vs .col.good { background: rgba(23,51,37,.6); }
+      }
+      .vs .col .v-num { font-size: 26px; font-weight: 800; }
+      .vs .col p { font-size: 14px; margin: 4px 0 0; }
+
+      /* ---------- quiz ---------- */
+      .quiz-score { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; font-size: 15px; }
+      .quiz-score b { font-size: 19px; }
+      .q-card {
+        position: relative; overflow: hidden; padding: 18px; margin-bottom: 14px; border-radius: var(--radius);
+        background: linear-gradient(135deg, var(--glass-strong), var(--glass) 55%, var(--glass-soft));
+        -webkit-backdrop-filter: blur(20px) saturate(170%); backdrop-filter: blur(20px) saturate(170%);
+        border: 1px solid var(--glass-edge); box-shadow: var(--glass-inset), var(--glass-shadow);
+      }
+      .q-card::before {
+        content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; padding: 1px;
+        background: linear-gradient(135deg, rgba(255,255,255,.95), rgba(255,255,255,.12) 38%, rgba(255,255,255,0) 55%, rgba(255,255,255,.4) 88%, rgba(255,255,255,.7));
+        -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+        -webkit-mask-composite: xor; mask-composite: exclude;
+      }
+      .q-card > * { position: relative; z-index: 1; }
+      .q-card .q-t { font-size: 16.5px; font-weight: 700; margin: 0 0 12px; }
+      .q-opts { display: grid; gap: 9px; }
+      .q-opts button {
+        text-align: left; min-height: 48px; padding: 11px 14px; font-size: 15.5px; cursor: pointer;
+        border: 1.5px solid var(--glass-edge); border-radius: 14px; color: var(--ink);
+        background: linear-gradient(150deg, var(--glass-strong), var(--glass-soft));
+        -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.7), 0 4px 12px rgba(22,50,79,.08);
+        transition: transform .38s var(--spring), border-color .2s ease, background .2s ease;
+      }
+      .q-opts button:not(:disabled):hover { transform: translateY(-1px); }
+      .q-opts button:not(:disabled):active { transform: scale(.97); }
+      .q-opts button.right { border-color: var(--ok); background: rgba(196,238,210,.8); font-weight: 700; }
+      .q-opts button.wrong { border-color: var(--bad); background: rgba(250,214,208,.85); }
+      @media (prefers-color-scheme: dark) {
+        .q-opts button.right { background: rgba(23,51,37,.85); }
+        .q-opts button.wrong { background: rgba(56,32,28,.9); }
+      }
+      .q-opts button:disabled { cursor: default; opacity: .95; }
+      .q-exp {
+        display: none; margin-top: 12px; font-size: 14.5px; border-radius: 14px; padding: 11px 13px;
+        background: var(--field); border: 1px solid var(--glass-edge);
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.55);
+      }
+      .q-exp.show { display: block; animation: stepIn .4s var(--spring); }
+      .q-exp b.ok { color: var(--ok); } .q-exp b.no { color: var(--bad); }
+      .quiz-final { display: none; text-align: center; padding: 24px 18px; }
+      .quiz-final.show { display: block; }
+      .quiz-final .score-big { font-size: 40px; font-weight: 800; color: var(--accent); }
+
+      footer.colophon { max-width: 760px; margin: 0 auto; padding: 0 16px 40px; color: var(--muted); font-size: 13px; }
+
+      /* ---------- agent chat ---------- */
+      .flow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 16px; font-size: 13.5px; }
+      .flow b {
+        background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.45); border-radius: 10px; padding: 5px 10px; font-weight: 700;
+        -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.4);
+      }
+      .flow i { font-style: normal; opacity: .75; }
+      .chat-log { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+      .msg { max-width: 92%; padding: 12px 15px; font-size: 15.5px; line-height: 1.6; overflow-wrap: anywhere; }
+      .msg.bot {
+        align-self: flex-start; border-radius: 20px 20px 20px 6px;
+        background: linear-gradient(135deg, var(--glass-strong), var(--glass) 60%, var(--glass-soft));
+        -webkit-backdrop-filter: blur(18px) saturate(165%); backdrop-filter: blur(18px) saturate(165%);
+        border: 1px solid var(--glass-edge); box-shadow: var(--glass-inset), 0 8px 22px rgba(22,50,79,.12);
+        animation: msgIn .45s var(--spring);
+      }
+      .msg.user {
+        align-self: flex-end; border-radius: 20px 20px 6px 20px; color: #fff;
+        background: linear-gradient(150deg, rgba(64,120,175,.9), rgba(22,50,79,.94));
+        border: 1px solid rgba(190,225,255,.45);
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.45), inset 0 -10px 18px rgba(0,0,0,.2), 0 10px 24px rgba(22,50,79,.3);
+        -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+        animation: msgIn .45s var(--spring);
+      }
+      @keyframes msgIn { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
+      @media (prefers-reduced-motion: reduce) { .msg.bot, .msg.user { animation: none; } }
+      .msg .m-title { font-weight: 800; display: block; margin-bottom: 4px; }
+      .msg .mono { font-size: 15px; }
+      .msg ul { margin: 4px 0 4px; padding-left: 20px; }
+      .msg ul li { margin-bottom: 4px; }
+      .msg .basis { margin-top: 8px; }
+      .msg.warnbox { border-color: rgba(160,44,32,.55); background: linear-gradient(135deg, rgba(252,228,224,.88), rgba(249,230,227,.75) 60%, rgba(249,230,227,.6)); }
+      @media (prefers-color-scheme: dark) { .msg.warnbox { background: linear-gradient(135deg, rgba(66,36,30,.88), rgba(56,32,28,.75)); } }
+      .thinking {
+        align-self: flex-start; border-radius: 16px; padding: 10px 14px; font-size: 14px; color: var(--muted);
+        background: var(--field); border: 1px dashed rgba(65,88,108,.45);
+        -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+      }
+      .thinking .t-step { display: block; }
+      .thinking .t-step.done { color: var(--ok); }
+      .chat-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+      .chat-chips button {
+        min-height: 40px; padding: 7px 13px; border-radius: 999px; cursor: pointer; font-size: 14px;
+        border: 1px solid var(--glass-edge); color: var(--ink);
+        background: linear-gradient(150deg, var(--glass-strong), var(--glass-soft));
+        -webkit-backdrop-filter: blur(12px) saturate(160%); backdrop-filter: blur(12px) saturate(160%);
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.75), 0 5px 14px rgba(22,50,79,.1);
+        transition: transform .38s var(--spring);
+      }
+      .chat-chips button:active { transform: scale(.93); }
+      .chat-form { display: flex; gap: 8px; align-items: stretch; }
+      .chat-form input {
+        flex: 1 1 auto; min-width: 0; min-height: 50px; padding: 10px 16px; font-size: 16px;
+        border: 1.5px solid var(--glass-edge); border-radius: 999px;
+        background: var(--field); color: var(--ink);
+        box-shadow: inset 0 2px 10px rgba(22,50,79,.08), inset 0 -1px 0 rgba(255,255,255,.5);
+        -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+        transition: box-shadow .25s ease, border-color .25s ease;
+      }
+      .chat-form input:focus { outline: none; border-color: var(--accent); box-shadow: inset 0 2px 10px rgba(22,50,79,.05), 0 0 0 3px rgba(179,77,20,.22); }
+      .chat-form .btn { flex: 0 0 auto; }
+      .chat-note { font-size: 13px; color: var(--muted); margin-top: 8px; }
+
+      /* ---------- demo overlay ---------- */
+      .demo {
+        position: fixed; inset: 0; z-index: 100; display: none;
+        overflow-y: auto;
+        padding: calc(16px + env(safe-area-inset-top)) 16px calc(20px + env(safe-area-inset-bottom));
+        background: linear-gradient(168deg, rgba(238,244,249,.72), rgba(230,238,245,.6));
+        -webkit-backdrop-filter: blur(26px) saturate(170%); backdrop-filter: blur(26px) saturate(170%);
+      }
+      @media (prefers-color-scheme: dark) {
+        .demo { background: linear-gradient(168deg, rgba(13,22,34,.78), rgba(10,18,28,.68)); }
+      }
+      .demo.open { display: block; }
+      .demo-inner { max-width: 680px; margin: 0 auto; }
+      .demo-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; }
+      .demo-top .d-title { font-weight: 700; font-size: 15px; color: var(--muted); }
+      .demo-prog {
+        height: 8px; border-radius: 99px; overflow: hidden; margin-bottom: 6px;
+        background: rgba(255,255,255,.4); border: 1px solid var(--glass-edge);
+        box-shadow: inset 0 1px 3px rgba(22,50,79,.15);
+      }
+      .demo-prog i {
+        display: block; height: 100%; width: 0; border-radius: 99px;
+        background: linear-gradient(90deg, #e8792e, var(--accent));
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 0 12px rgba(232,121,46,.5);
+        transition: width .5s var(--spring);
+      }
+      .demo-count { font-size: 13px; color: var(--muted); margin-bottom: 14px; }
+      .demo-stage {
+        position: relative; overflow: hidden; padding: 22px 20px; min-height: 300px; border-radius: 24px;
+        background: linear-gradient(135deg, var(--glass-strong), var(--glass) 55%, var(--glass-soft));
+        -webkit-backdrop-filter: blur(22px) saturate(175%); backdrop-filter: blur(22px) saturate(175%);
+        border: 1px solid var(--glass-edge); box-shadow: var(--glass-inset), var(--glass-shadow);
+      }
+      .demo-stage::before {
+        content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; padding: 1px;
+        background: linear-gradient(135deg, rgba(255,255,255,.95), rgba(255,255,255,.12) 38%, rgba(255,255,255,0) 55%, rgba(255,255,255,.4) 88%, rgba(255,255,255,.7));
+        -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+        -webkit-mask-composite: xor; mask-composite: exclude;
+      }
+      .demo-stage > * { position: relative; z-index: 1; }
+      .demo-stage .kicker { color: var(--accent); font-weight: 700; font-size: 13.5px; margin: 0 0 6px; }
+      .demo-stage h3 { font-size: 23px; margin: 0 0 12px; line-height: 1.35; }
+      .demo-stage p { font-size: 16.5px; }
+      .demo-ctrl { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+      .demo-ctrl .btn { flex: 1 1 auto; }
+      .demo .seg { pointer-events: none; }
+      .demo .steps li { box-shadow: var(--glass-inset), var(--glass-shadow); }
+      @media (prefers-reduced-motion: reduce) {
+        .demo-prog i { transition: none; }
+        .btn, .seg, .feat, .comp-switch button, .chat-chips button, .q-opts button { transition: none; }
+      }
+
+    </style>
+  </head>
+  <body>
+    <div class="bg-scene" aria-hidden="true"><i class="orb o1"></i><i class="orb o2"></i><i class="orb o3"></i><i class="beam"></i><i class="grid"></i></div>
+    <header class="topbar">
+      <div class="brand">
+        <h1>平法识图小助手</h1>
+        <span>平法识图与钢筋算量 · 第4组</span>
+      </div>
+      <nav class="tabs" role="tablist" aria-label="功能导航">
+        <button role="tab" data-view="chat" aria-selected="false">智能对话</button>
+        <button role="tab" data-view="home" aria-selected="true">首页</button>
+        <button role="tab" data-view="parse" aria-selected="false">标注解析</button>
+        <button role="tab" data-view="guide" aria-selected="false">识图向导</button>
+        <button role="tab" data-view="calc" aria-selected="false">钢筋计算</button>
+        <button role="tab" data-view="quiz" aria-selected="false">自测</button>
+      </nav>
+    </header>
+
+    <main>
+      <!-- ================= 首页 ================= -->
+      <section class="view active" id="view-home">
+        <div class="hero">
+          <p class="course">平法识图与钢筋算量 · 授课教师：庄云娇</p>
+          <h2>平法识图小助手</h2>
+          <p class="lead">这是第4组<b>运用 AI 工具制作的平法识图智能体</b>：你输入一条平法标注，它自己拆解、自己讲解；你用自然语言提问，它查内置的 22G101 课程知识库分步作答；需要算钢筋时，它现场列式计算——不是预先写死的展示页。它<b>支持课程覆盖的常见平法标注；复杂或库外标注会提示查图集 / 人工复核</b>，不硬编答案。</p>
+          <div class="flow" aria-label="智能体工作流">
+            <b>输入标注</b><i>→</i><b>自动解析</b><i>→</i><b>分步讲解</b><i>→</i><b>计算演示</b>
+          </div>
+          <div class="meta">
+            <span>第4组 · 7人</span>
+            <span>依据 22G101 图集</span>
+            <span>手机打开即可运行</span>
+          </div>
+          <p style="margin:16px 0 0; display:flex; gap:10px; flex-wrap:wrap">
+            <button class="btn primary" type="button" data-goto="chat">和智能体对话 →</button>
+            <button class="btn" id="btn-demo" type="button" style="background:transparent;color:#fff;border-color:rgba(255,255,255,.5)">▶ 一键演示（录屏讲解用）</button>
+          </p>
+        </div>
+
+        <h2 class="sec">它能做什么</h2>
+        <p class="sec-sub">四个功能，点卡片直接进入。</p>
+        <div class="feat-grid">
+          <button class="feat" type="button" data-goto="chat">
+            <b>智能对话（智能体内核）</b>
+            <span>自由输入课程覆盖的常见标注，它逐段解析给你看；也可以直接提问课程知识，或让它现场算支座负筋。解析不了的段落它会如实指出，复杂或库外标注会提示查图集 / 人工复核，知识库外的问题它会诚实拒答。</span>
+            <span class="go">开始对话 →</span>
+          </button>
+          <button class="feat" type="button" data-goto="parse">
+            <b>标注解析</b>
+            <span>点标注的任意一段，高亮并弹出对应解释：构件代号、截面、箍筋、纵筋逐项拆清。</span>
+            <span class="go">开始解析 →</span>
+          </button>
+          <button class="feat" type="button" data-goto="guide">
+            <b>识图向导</b>
+            <span>柱、梁、板、基础四类构件，各有一份按顺序排列的识图步骤清单，每步一句要点。</span>
+            <span class="go">跟着向导读图 →</span>
+          </button>
+          <button class="feat" type="button" data-goto="calc">
+            <b>钢筋计算演示</b>
+            <span>用课程作业里已核对过的题目，一步步展开列式；其中一题可以改参数、实时重算。</span>
+            <span class="go">动手算一算 →</span>
+          </button>
+          <button class="feat" type="button" data-goto="quiz">
+            <b>自测</b>
+            <span>6 道选择题，点选即时判对错并给解析，答完出总分和评语。</span>
+            <span class="go">测一测 →</span>
+          </button>
+        </div>
+
+        <h2 class="sec">依据与范围</h2>
+        <div class="card">
+          <p style="margin-bottom:10px">本智能体的识图规则与构造要求，依据现行平法图集与本课程章节整理：</p>
+          <div class="chips" style="margin-bottom:12px">
+            <span class="chip">22G101-1 混凝土结构施工图（柱、梁、墙、板）</span>
+            <span class="chip">22G101-2 楼梯</span>
+            <span class="chip">22G101-3 独立基础、条形基础、筏形基础及桩基础</span>
+          </div>
+          <p style="margin-bottom:8px">覆盖课程六类构件（每类构件的依据已在各自解析模块内逐条标注，下方为对应关系）：</p>
+          <div class="chips">
+            <span class="chip">柱 · 22G101-1</span><span class="chip">梁 · 22G101-1</span><span class="chip">剪力墙 · 22G101-1</span>
+            <span class="chip">板 · 22G101-1</span><span class="chip">楼梯 · 22G101-2</span><span class="chip">基础 · 22G101-3</span>
+          </div>
+        </div>
+
+        <h2 class="sec">我们的收获</h2>
+        <div class="card">
+          <p>刚学这门课时，我们看图纸只能认出构件代号，标注里一串数字和符号不知道从哪儿下手。学完之后最大的变化是<b>读图有了顺序</b>：先看集中标注拿到构件的“身份证”，再看原位标注核对每一跨的实际配筋，最后结合支座核对锚固。</p>
+          <p style="margin-bottom:0">钢筋算量也不再是套公式：梁的上部通长筋、支座负筋、下部筋，柱角筋伸入基础的锚固，我们都能自己列式算出长度，并说清每一段长度的来历。这个智能体就是把我们学会的这套思路，做成了能点、能算的工具。</p>
+        </div>
+
+        <h2 class="sec">小组成员与分工</h2>
+        <div class="card">
+          <div class="members">
+            <div><b>刘恒宇</b><span>智能体制作与演示（统筹）</span></div>
+            <div><b>王绪栋</b><span>参与测试</span></div>
+            <div><b>张立坤</b><span>参与测试</span></div>
+            <div><b>戴长锋</b><span>参与测试</span></div>
+            <div><b>姜萱恒与</b><span>参与测试</span></div>
+            <div><b>杜秉臻</b><span>参与测试</span></div>
+            <div><b>马江涛</b><span>参与测试</span></div>
+          </div>
+        </div>
+
+        <h2 class="sec">本智能体的局限</h2>
+        <div class="card">
+          <ul class="plain">
+            <li>本智能体是<b>纯前端规则解析 + 内置课程知识库</b>版本：标注靠制图规则拆解、问答靠关键词匹配知识库，没有接入云端大模型，<b>不能识别 DWG 图纸原图</b>，也不能看照片读图。</li>
+            <li>它解析的是按平法规则书写的标注字符串，<b>不能替代 22G101 图集原文</b>，正式识图仍以图集和图纸说明为准。</li>
+            <li>复杂节点（如梁柱节点核心区、转换层、特殊基础）构造细节多，需查图集详图与设计说明，不能只凭本工具结论。</li>
+            <li>计算演示中的数值来自本组课程作业的已核对结果；实际工程算量还应考虑施工、定尺与损耗等因素。</li>
+            <li>计算演示的结果依赖原题数据，数据缺失时只给口径不下结论。</li>
+            <li>本智能体输出仅作课程学习辅助，不能代替设计审核与施工图会审。</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- ================= 智能对话 ================= -->
+      <section class="view" id="view-chat">
+        <h2 class="sec">智能对话</h2>
+        <p class="sec-sub">这就是智能体的内核：下面三件事都是现场完成的，不是预先写好的页面——<b>输入课程覆盖的常见标注，它用平法制图规则逐段解析（复杂或库外标注会提示查图集 / 人工复核）；用一句话提问，它查内置课程知识库分步作答；给出参数，它现场列式算支座负筋。</b>认不出的段落、知识库里没有的问题，它都会如实告诉你，不编答案。</p>
+        <div class="chat-chips" aria-label="试一试">
+          <button type="button" data-ask="KL5(2) 250×600 Φ8@100/200(2) 2Φ20;3Φ20">试解析一条新标注</button>
+          <button type="button" data-ask="集中标注都包含什么？">问：集中标注包含什么</button>
+          <button type="button" data-ask="原位标注和集中标注不一致时听谁的？">问：原位标注优先原则</button>
+          <button type="button" data-ask="箍筋加密区怎么看？">问：箍筋加密区</button>
+          <button type="button" data-ask="帮我算支座负筋：左跨净跨6000，支座宽600，右跨净跨6000">算：支座负筋（作业原题参数）</button>
+          <button type="button" data-ask="帮我算支座负筋：左跨净跨5400，支座宽500，右跨净跨6600">算：换一组参数试试</button>
+        </div>
+        <div class="chat-log" id="chat-log" aria-live="polite"></div>
+        <form class="chat-form" id="chat-form">
+          <input id="chat-input" type="text" autocomplete="off" placeholder="输入一条标注，或问一个问题，如：laE 是什么意思？" aria-label="输入标注或问题" />
+          <button class="btn primary" type="submit">发送</button>
+        </form>
+        <p class="chat-note">可输入的标注格式示例：<span class="mono">KL5(2) 250×600 Φ8@100/200(2) 2Φ20;3Φ20 G2Φ12</span>（梁）、<span class="mono">KZ2 600×600 4Φ22 Φ10@100/200</span>（柱）、<span class="mono">板底筋 Φ8@150</span>（板）。各段之间用空格分开，分号“;”前面是上部筋、后面是下部筋。</p>
+
+        <div class="card" id="chat-calc-card">
+          <div class="calc-head"><h3>对话计算工具 · ③轴支座负筋</h3><span class="calc-result">4600 <small>mm（作业核对值）</small></span></div>
+          <p style="margin:8px 0 0">在对话里说“帮我算支座负筋：左跨净跨…，支座宽…，右跨净跨…”，或直接改下面三个数再点按钮，结果都会回到对话里展示列式。</p>
+          <div class="inputs">
+            <label>左跨净跨 ln1（mm）<input type="number" id="cc-ln1" value="6000" min="0" step="50"></label>
+            <label>支座宽度（mm）<input type="number" id="cc-bw" value="600" min="0" step="50"></label>
+            <label>右跨净跨 ln2（mm）<input type="number" id="cc-ln2" value="6000" min="0" step="50"></label>
+          </div>
+          <div class="calc-ctrl"><button class="btn navy" type="button" id="cc-btn">在对话中计算</button></div>
+          <p class="basis">22G101-1 梁支座负筋伸出长度构造要求（伸出长度按相邻跨净跨 1/3 计的演示列式）</p>
+        </div>
+      </section>
+
+      <!-- ================= 标注解析 ================= -->
+      <section class="view" id="view-parse">
+        <h2 class="sec">标注解析</h2>
+        <p class="sec-sub">先选构件，再点标注里的任意一段——高亮的那一段是什么意思，下方立刻讲清。</p>
+        <div class="comp-switch" id="parse-switch" role="group" aria-label="选择构件类型"></div>
+        <div class="anno-box">
+          <p class="anno-title" id="parse-title"></p>
+          <div class="anno-line" id="parse-line"></div>
+          <p class="seg-hint">提示：标注中 Φ 表示钢筋直径（单位 mm），钢筋等级以图纸结构说明为准，本工具示例不固定等级。</p>
+        </div>
+        <div class="explain" id="parse-explain" aria-live="polite"></div>
+        <div id="parse-diagram"></div>
+      </section>
+
+      <!-- ================= 识图向导 ================= -->
+      <section class="view" id="view-guide">
+        <h2 class="sec">识图向导</h2>
+        <p class="sec-sub">选一个构件，按下面的顺序一步步看，这就是课堂上讲的识图思路。</p>
+        <div class="card" style="border-left:5px solid var(--accent)"><p style="margin:0"><b>归属提醒：</b>集中标注写全长通用值，原位标注写某一跨 / 某一支座的特殊值——<b>同一根梁、同一项目冲突时，以原位标注为准</b>。梁的下部纵筋（如 4Φ25）写在跨中位置时属于原位标注，不要当成集中标注的通长筋。</p></div>
+        <div class="comp-switch" id="guide-switch" role="group" aria-label="选择构件类型"></div>
+        <ol class="steps" id="guide-steps"></ol>
+        <div class="card"><p class="basis" id="guide-basis" style="border:none;padding:0;margin:0"></p></div>
+      </section>
+
+      <!-- ================= 钢筋计算 ================= -->
+      <section class="view" id="view-calc">
+        <h2 class="sec">钢筋计算演示</h2>
+        <p class="sec-sub">题目与结果均来自本组课程作业（已核对）。点“下一步”逐步展开列式，看清结果是怎么来的。</p>
+        <div id="calc-list"></div>
+      </section>
+
+      <!-- ================= 自测 ================= -->
+      <section class="view" id="view-quiz">
+        <h2 class="sec">自测</h2>
+        <p class="sec-sub">共 6 题，点选选项后立即判对错并给出解析，答完显示总分。</p>
+        <div class="quiz-score"><span>进度：<b id="quiz-done">0</b> / 6 题</span><span>得分：<b id="quiz-score">0</b> 分</span></div>
+        <div id="quiz-list"></div>
+        <div class="card quiz-final" id="quiz-final">
+          <div class="score-big" id="quiz-final-score"></div>
+          <p id="quiz-final-text" style="margin:8px 0 16px"></p>
+          <button class="btn navy" type="button" id="quiz-reset">重新自测</button>
+        </div>
+      </section>
+    </main>
+
+    <footer class="colophon">
+      平法识图小助手 · 《平法识图与钢筋算量》课程小组作业（第4组） · 各模块依据逐条标注：梁、柱、剪力墙、板见 22G101-1，楼梯见 22G101-2，基础见 22G101-3；计算数值采用本组作业已核对结果。
+    </footer>
+
+    <!-- ================= 演示模式 ================= -->
+    <div class="demo" id="demo" role="dialog" aria-label="一键演示">
+      <div class="demo-inner">
+        <div class="demo-top">
+          <span class="d-title">演示模式 · 平法识图小助手</span>
+          <button class="btn" type="button" id="demo-exit">退出演示</button>
+        </div>
+        <div class="demo-prog"><i id="demo-bar"></i></div>
+        <p class="demo-count" id="demo-count"></p>
+        <div class="demo-stage" id="demo-stage"></div>
+        <div class="demo-ctrl">
+          <button class="btn" type="button" id="demo-prev">上一步</button>
+          <button class="btn navy" type="button" id="demo-play">暂停</button>
+          <button class="btn primary" type="button" id="demo-next">下一步</button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+    "use strict";
+    var $ = function (s, r) { return (r || document).querySelector(s); };
+    var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+
+    /* ============ 选项卡切换 ============ */
+    function showView(name) {
+      $$("nav.tabs button").forEach(function (b) {
+        b.setAttribute("aria-selected", b.getAttribute("data-view") === name ? "true" : "false");
+      });
+      $$(".view").forEach(function (v) { v.classList.toggle("active", v.id === "view-" + name); });
+      window.scrollTo(0, 0);
+    }
+    $$("nav.tabs button").forEach(function (b) {
+      b.addEventListener("click", function () { showView(b.getAttribute("data-view")); });
+    });
+    $$("[data-goto]").forEach(function (el) {
+      el.addEventListener("click", function () { showView(el.getAttribute("data-goto")); });
+    });
+
+    /* ============ 标注解析数据 ============ */
+    var PARSE_DATA = {
+      beam: {
+        label: "梁",
+        title: "梁 · 集中标注示例（框架梁 KL）",
+        basis: "22G101-1 梁平法施工图制图规则（集中标注）",
+        segs: [
+          { code: "KL2(3)", attr: "集中标注", name: "构件代号 · 编号 · 跨数",
+            desc: "KL 是框架梁的代号；2 是这根梁的编号；括号里的 (3) 表示这根梁共有 3 跨。看到代号先定位构件类型，再数跨数，后面读原位标注时要逐跨对应。",
+            basis: "22G101-1 梁平法施工图制图规则" },
+          { code: "300×700", attr: "集中标注", name: "截面尺寸 b×h",
+            desc: "梁截面宽 300mm、高 700mm。截面尺寸决定了保护层、锚固长度里 hc 等取值的参照，算钢筋长度之前必须先确认。",
+            basis: "22G101-1 梁平法施工图制图规则" },
+          { code: "Φ10@100/200(2)", attr: "集中标注", name: "箍筋：直径 · 间距 · 肢数",
+            desc: "箍筋直径 10mm；@100/200 表示加密区间距 100mm、非加密区间距 200mm（斜杠前是加密区、后是非加密区）；(2) 表示双肢箍。梁端靠近支座的一段是加密区，抗剪要求更高。",
+            basis: "22G101-1 梁平法施工图制图规则及梁箍筋加密区构造要求" },
+          { code: "2Φ25", attr: "集中标注", name: "上部通长筋",
+            desc: "梁上部通长筋 2 根、直径 25mm，沿梁全长贯通布置在上部两个角部，写在集中标注里。注意下一段的 4Φ25 不是集中标注内容：它是注写在某一跨下部的原位标注，两者归属不同，别混为一谈。",
+            basis: "22G101-1 梁平法施工图制图规则" },
+          { code: "4Φ25", attr: "原位标注", name: "下部纵筋 · 原位标注（某跨下部纵筋）",
+            desc: "这是原位标注，不是集中标注：4Φ25 注写在某一跨的梁下部位置，表示该跨下部纵筋 4 根、直径 25mm，只对该跨有效，不是全长贯通的通长筋。归属口诀：集中标注管全长通用值，原位标注管某一跨 / 某一支座的特殊值；同一根梁、同一项目冲突时，以原位标注为准。",
+            basis: "22G101-1 梁平法施工图制图规则（原位标注）" },
+          { code: "G4Φ12", attr: "集中标注（选注）", name: "侧面构造钢筋",
+            desc: "G 表示构造钢筋（N 表示抗扭钢筋）；4Φ12 表示梁两侧共 4 根、直径 12mm，即每侧 2 根。当梁腹板高度 hw ≥ 450mm 时，需要在梁两侧设置纵向构造钢筋，防止侧面裂缝。易错点：G 为侧面构造钢筋，N 为侧面抗扭钢筋，两者不要混淆。",
+            basis: "22G101-1 梁平法施工图制图规则及侧面纵向构造钢筋构造要求" }
+        ]
+      },
+      column: {
+        label: "柱",
+        title: "柱 · 截面注写示例（框架柱 KZ）",
+        basis: "22G101-1 柱平法施工图制图规则（截面注写方式）",
+        segs: [
+          { code: "KZ1", attr: "截面注写", name: "构件代号 · 编号",
+            desc: "KZ 是框架柱的代号，1 是编号。柱平法有列表注写和截面注写两种方式，本例采用截面注写：直接在柱截面图上注写截面尺寸和配筋。",
+            basis: "22G101-1 柱平法施工图制图规则" },
+          { code: "650×600", attr: "截面注写", name: "截面尺寸 b×h",
+            desc: "柱截面 b×h = 650mm × 600mm。读柱截面时要结合柱网轴线分清 b、h 两个方向分别对应哪条轴线，方向弄反，角筋和中部筋的位置就全错了。",
+            basis: "22G101-1 柱平法施工图制图规则" },
+          { code: "4Φ22", attr: "截面注写", name: "角筋",
+            desc: "柱四角的纵向钢筋：4 根、直径 22mm。角筋是柱纵筋的一部分，截面注写时角筋单独注写，其余纵筋（各边中部筋）再分别注写在各边中部。",
+            basis: "22G101-1 柱平法施工图制图规则" },
+          { code: "Φ10@100/200", attr: "截面注写", name: "箍筋：直径 · 间距",
+            desc: "箍筋直径 10mm；@100/200 表示加密区间距 100mm、非加密区间距 200mm。柱的加密区在梁柱节点上下及柱净高的端部范围，识图时要结合层高和梁高核对加密区长度。",
+            basis: "22G101-1 柱平法施工图制图规则及柱箍筋加密区构造要求" }
+        ]
+      },
+      board: {
+        label: "板",
+        title: "板 · 平面注写示例（楼板 LB）",
+        basis: "22G101-1 板平法施工图制图规则",
+        segs: [
+          { code: "LB1", attr: "板块集中标注", name: "构件代号 · 编号",
+            desc: "LB 是楼板的代号，1 是编号。板平法注写分板块集中标注和板支座原位标注两部分：集中标注给出板厚和贯通筋，原位标注给出支座上部筋等信息。",
+            basis: "22G101-1 有梁楼盖板平法施工图制图规则" },
+          { code: "h=120", attr: "板块集中标注", name: "板厚",
+            desc: "h 表示板厚，本例板厚 120mm。板厚是算板筋锚固、确定马凳和保护层的前提，先确认板厚再读配筋。",
+            basis: "22G101-1 有梁楼盖板平法施工图制图规则" },
+          { code: "Φ8@150", attr: "板块集中标注（贯通筋）", name: "板底受力筋",
+            desc: "板底筋直径 8mm、间距 150mm。板的贯通筋注写时分底筋（B）和面筋（T）、分 X 向和 Y 向；本例为底筋示例，识读时要分清方向和是底筋还是面筋，不能混。底筋识读还要结合 X 向、Y 向标注看方向，仅 Φ8@150 不算完整表达。",
+            basis: "22G101-1 有梁楼盖板平法施工图制图规则" }
+        ]
+      },
+      foundation: {
+        label: "基础",
+        title: "基础 · 平面注写示例（独立基础 DJ）",
+        basis: "22G101-3 独立基础平法施工图制图规则",
+        segs: [
+          { code: "DJ", attr: "集中标注", name: "构件代号：普通独立基础",
+            desc: "DJ 表示普通独立基础（与之对应，BJ 表示杯口独立基础）。独立基础的平面注写包括集中标注和原位标注：集中标注给出编号、截面竖向尺寸和配筋。",
+            basis: "22G101-3 独立基础平法施工图制图规则" },
+          { code: "j", attr: "集中标注", name: "基础形式：阶梯形",
+            desc: "下标 j 表示阶梯形（下标 z 表示锥形）。DJj 即阶梯形普通独立基础，基础底面以上做成一级或多级台阶状。",
+            basis: "22G101-3 独立基础平法施工图制图规则" },
+          { code: "1", attr: "集中标注", name: "编号",
+            desc: "编号 1。完整的 DJj1 就是“阶梯形普通独立基础，编号 1”。之后还要继续读它的平面尺寸、各阶高度和底板配筋，才能算出混凝土和钢筋量。",
+            basis: "22G101-3 独立基础平法施工图制图规则" }
+        ]
+      }
+    };
+
+    /* ============ SVG 图示 ============ */
+    var BEAM_SVG =
+      '<svg class="diagram" viewBox="0 0 300 360" role="img" aria-label="梁截面示意图">' +
+        '<rect class="conc" x="55" y="25" width="190" height="300" rx="4"/>' +
+        '<g class="part" data-part="stirrup"><rect class="hot" x="70" y="40" width="160" height="270" rx="10"/>' +
+          '<rect class="stir" x="78" y="48" width="144" height="254" rx="8"/></g>' +
+        '<g class="part" data-part="top">' +
+          '<circle class="hot" cx="98" cy="68" r="17"/><circle class="hot" cx="202" cy="68" r="17"/>' +
+          '<circle class="bar" cx="98" cy="68" r="10"/><circle class="bar" cx="202" cy="68" r="10"/></g>' +
+        '<g class="part" data-part="side">' +
+          '<circle class="hot" cx="90" cy="175" r="15"/><circle class="hot" cx="210" cy="175" r="15"/>' +
+          '<circle class="bar-side" cx="90" cy="175" r="7"/><circle class="bar-side" cx="210" cy="175" r="7"/></g>' +
+        '<g class="part" data-part="bottom">' +
+          '<circle class="hot" cx="98" cy="282" r="17"/><circle class="hot" cx="136" cy="282" r="17"/>' +
+          '<circle class="hot" cx="164" cy="282" r="17"/><circle class="hot" cx="202" cy="282" r="17"/>' +
+          '<circle class="bar" cx="98" cy="282" r="10"/><circle class="bar" cx="136" cy="282" r="10"/>' +
+          '<circle class="bar" cx="164" cy="282" r="10"/><circle class="bar" cx="202" cy="282" r="10"/></g>' +
+        '<text class="dlabel" x="150" y="352" text-anchor="middle">截面 300×700（宽×高）</text>' +
+      '</svg>';
+    var COL_SVG =
+      '<svg class="diagram" viewBox="0 0 300 330" role="img" aria-label="柱截面示意图">' +
+        '<rect class="conc" x="45" y="25" width="210" height="250" rx="4"/>' +
+        '<g class="part" data-part="stirrup"><rect class="hot" x="58" y="38" width="184" height="224" rx="10"/>' +
+          '<rect class="stir" x="66" y="46" width="168" height="208" rx="8"/></g>' +
+        '<g class="part" data-part="corner">' +
+          '<circle class="hot" cx="88" cy="68" r="19"/><circle class="hot" cx="212" cy="68" r="19"/>' +
+          '<circle class="hot" cx="88" cy="232" r="19"/><circle class="hot" cx="212" cy="232" r="19"/>' +
+          '<circle class="bar" cx="88" cy="68" r="12"/><circle class="bar" cx="212" cy="68" r="12"/>' +
+          '<circle class="bar" cx="88" cy="232" r="12"/><circle class="bar" cx="212" cy="232" r="12"/></g>' +
+        '<text class="dlabel" x="150" y="305" text-anchor="middle">截面 b×h = 650×600</text>' +
+      '</svg>';
+    var DIAGRAMS = {
+      beam: { svg: BEAM_SVG, title: "梁截面示意图", sub: "点图中的钢筋部位，下方显示它的名称和作用。",
+        parts: {
+          top:    { name: "上部通长筋 2Φ25", desc: "位于梁上部两角，沿梁全长贯通。主要承受支座处的负弯矩，并与箍筋共同组成钢筋骨架。" },
+          bottom: { name: "下部筋 4Φ25（原位标注 · 某跨下部纵筋）", desc: "位于梁下部，主要承受跨中正弯矩，是梁最主要的受拉钢筋。注意归属：这 4Φ25 是原位标注（某跨下部纵筋），只对该跨有效，不是集中标注里的全长通长筋。" },
+          stirrup:{ name: "箍筋 Φ10@100/200(2)", desc: "双肢箍，沿梁全长布置：梁端加密区 @100、非加密区 @200。主要抗剪，并固定纵筋位置。" },
+          side:   { name: "侧面构造筋 G4Φ12", desc: "布置在梁两侧腰部（每侧 2 根），腹板高度 hw ≥ 450mm 时设置，起控制侧面裂缝、增强骨架整体性的作用。" }
+        },
+        basis: "22G101-1 梁纵向钢筋与箍筋构造要求" },
+      column: { svg: COL_SVG, title: "柱截面示意图", sub: "点图中的钢筋部位，下方显示它的名称和作用。",
+        parts: {
+          corner: { name: "角筋 4Φ22", desc: "柱四角的纵向受力钢筋，共 4 根。柱纵筋承受轴力和弯矩，角筋是其中最先要认准的四根。" },
+          stirrup:{ name: "箍筋 Φ10@100/200", desc: "环绕纵筋的横向箍筋，加密区 @100、非加密区 @200。约束混凝土、防止纵筋压屈，并在节点区保证抗剪。" }
+        },
+        basis: "22G101-1 柱纵向钢筋与箍筋构造要求" }
+    };
+
+    /* ============ 标注解析渲染 ============ */
+    var parseState = { comp: "beam", seg: 0 };
+    function renderParseSwitch() {
+      var box = $("#parse-switch");
+      box.innerHTML = "";
+      Object.keys(PARSE_DATA).forEach(function (k) {
+        var b = document.createElement("button");
+        b.type = "button"; b.textContent = PARSE_DATA[k].label;
+        b.setAttribute("aria-pressed", k === parseState.comp ? "true" : "false");
+        b.addEventListener("click", function () {
+          parseState.comp = k; parseState.seg = 0;
+          renderParseSwitch(); renderParse();
+        });
+        box.appendChild(b);
+      });
+    }
+    function renderParse() {
+      var d = PARSE_DATA[parseState.comp];
+      $("#parse-title").textContent = d.title + " —— 点任意一段查看解释";
+      var line = $("#parse-line"); line.innerHTML = "";
+      d.segs.forEach(function (s, i) {
+        var b = document.createElement("button");
+        b.type = "button"; b.className = "seg" + (i === parseState.seg ? " on" : "");
+        b.textContent = s.code;
+        b.addEventListener("click", function () { parseState.seg = i; renderParse(); });
+        line.appendChild(b);
+      });
+      var s = d.segs[parseState.seg];
+      $("#parse-explain").innerHTML =
+        (s.attr ? '<p style="margin:0 0 8px"><span class="badge ' + (s.attr.indexOf("原位") >= 0 ? "warn" : "info") + '">归属：' + s.attr + '</span></p>' : "") +
+        '<p class="e-name"><span class="e-code">' + s.code + '</span>　' + s.name + '</p>' +
+        '<p>' + s.desc + '</p>' +
+        '<p class="basis">' + s.basis + '</p>';
+      var dw = $("#parse-diagram");
+      var dg = DIAGRAMS[parseState.comp];
+      if (dg) {
+        dw.innerHTML = '<div class="diagram-wrap"><h3>' + dg.title + '</h3><p class="d-sub">' + dg.sub + '</p>' +
+          dg.svg + '<div class="d-caption" id="d-caption">点图中任意钢筋部位查看说明。</div>' +
+          '<p class="basis">' + dg.basis + '</p></div>';
+        $$(".part", dw).forEach(function (g) {
+          g.addEventListener("click", function () {
+            $$(".part", dw).forEach(function (x) { x.classList.remove("on"); });
+            g.classList.add("on");
+            var p = dg.parts[g.getAttribute("data-part")];
+            $("#d-caption").innerHTML = "<b>" + p.name + "</b>：" + p.desc;
+          });
+        });
+      } else {
+        dw.innerHTML = "";
+      }
+    }
+
+    /* ============ 识图向导 ============ */
+    var GUIDE_DATA = {
+      beam: { label: "梁", basis: "22G101-1 梁平法施工图制图规则", steps: [
+        ["先看集中标注", "拿到梁的“身份证”：编号、跨数、截面、箍筋、上部通长筋和侧面筋都在这里。"],
+        ["再看原位标注", "逐跨核对支座负筋、下部筋等本跨特有的配筋；同一根梁、同一项目冲突时，以原位标注为准。"],
+        ["核对跨数与截面", "把括号里的跨数和平面图上的实际跨数对上，截面尺寸 b×h 不要看反。"],
+        ["看箍筋加密区", "分清 @ 前后两个间距：加密区在梁端，非加密区在跨中，并核对肢数。"],
+        ["看上下部纵筋", "分清通长筋（全长贯通）和原位标注的局部筋，上部看支座、下部看跨中。"],
+        ["结合支座核对锚固", "纵筋伸入支座的锚固长度要满足图集要求，弯锚时别漏掉 15d 弯折段。"]
+      ]},
+      column: { label: "柱", basis: "22G101-1 柱平法施工图制图规则", steps: [
+        ["先看柱编号与截面", "确认是框架柱 KZ 还是其他类型，截面 b×h 分别对应哪条轴线方向。"],
+        ["看全部纵筋", "先认四角的角筋，再看各边中部筋，根数和直径逐边数清。"],
+        ["看箍筋与加密区", "核对箍筋直径、间距和肢数；加密区在节点上下和柱端，别把加密、非加密看反。"],
+        ["核对柱网与层高", "结合轴线定位和楼层标高，确认这根柱从哪一层到哪一层。"],
+        ["看纵筋连接与锚固", "纵筋在楼层处如何连接、向下如何锚入基础，是柱识图的落脚点。"]
+      ]},
+      board: { label: "板", basis: "22G101-1 有梁楼盖板平法施工图制图规则", steps: [
+        ["先看板块编号与板厚", "集中标注先给板的类型编号和板厚 h，这是读板的第一步。"],
+        ["看贯通底筋", "底筋注写为 B，分 X 向、Y 向两个方向，逐向核对直径和间距。"],
+        ["看贯通面筋", "面筋注写为 T，同样分两个方向；底筋和面筋千万不能混。"],
+        ["看支座原位标注", "板支座上部筋（负筋）及其伸出长度在原位标注里，逐个支座核对。"],
+        ["核对分布筋与构造", "分布筋、温度筋等按图纸说明和图集构造要求核对，不要漏项。"]
+      ]},
+      foundation: { label: "基础", basis: "22G101-3 独立基础平法施工图制图规则", steps: [
+        ["先看基础编号与类型", "由代号判断基础类型：DJ 普通独立基础、DJj 阶梯形、DJz 锥形，先定性再读数。"],
+        ["看平面尺寸", "原位标注给出基础底面长、宽，阶梯形还要逐阶看平面尺寸。"],
+        ["看竖向尺寸与高度", "集中标注给出各阶高度，基础总高度 hj 是柱筋锚固计算的直接依据。"],
+        ["看底板配筋", "分清 X 向、Y 向底板钢筋的直径和间距，双向逐向核对。"],
+        ["核对柱插筋锚固", "柱纵筋伸入基础的直锚段加弯折段（15d）要算全，只算基础高度是不完整的。"]
+      ]}
+    };
+    var guideState = { comp: "beam" };
+    function renderGuideSwitch() {
+      var box = $("#guide-switch"); box.innerHTML = "";
+      Object.keys(GUIDE_DATA).forEach(function (k) {
+        var b = document.createElement("button");
+        b.type = "button"; b.textContent = GUIDE_DATA[k].label;
+        b.setAttribute("aria-pressed", k === guideState.comp ? "true" : "false");
+        b.addEventListener("click", function () {
+          guideState.comp = k; renderGuideSwitch(); renderGuide();
+        });
+        box.appendChild(b);
+      });
+    }
+    function renderGuide() {
+      var d = GUIDE_DATA[guideState.comp];
+      var ol = $("#guide-steps"); ol.innerHTML = "";
+      d.steps.forEach(function (st, i) {
+        var li = document.createElement("li");
+        li.innerHTML = '<span class="no">' + (i + 1) + '</span><div><b>' + st[0] + '</b><span>' + st[1] + '</span></div>';
+        ol.appendChild(li);
+      });
+      $("#guide-basis").textContent = "依据 " + d.basis;
+    }
+</script>
+
+<script>
+"use strict";
+/* ============ 钢筋计算演示 ============ */
+var CALCS = [
+  {
+    id: "tongchang",
+    title: "梁 · 上部通长筋长度",
+    tag: "课程作业已核对结果",
+    result: "17200", unit: "mm",
+    steps: [
+      { t: "第一步：认筋。题目要的是梁的<b>上部通长筋</b>——沿梁全长贯通、布置在上部的纵筋，先在集中标注里确认它的根数和直径。" },
+      { t: "第二步：定构成。通长筋长度 = 各跨净跨之和 + 中间支座宽度 + 两端锚入端支座的锚固长度。",
+        f: "L = Σln（各跨净跨）+ Σ支座宽 + 左锚固 + 右锚固" },
+      { t: "第三步：锚固取值。两端伸入端支座的锚固长度按图集要求取，满足直锚条件时取锚固长度 laE，不满足时采用弯锚并计入弯折段。" },
+      { t: "代入本题各跨净跨、支座宽度与两端锚固长度，逐段相加：", f: "L = 17200 mm", fin: true }
+    ],
+    basis: "22G101-1 框架梁纵向钢筋构造（通长筋及端支座锚固）"
+  },
+  {
+    id: "fujin3",
+    title: "梁 · ③轴支座负筋长度",
+    tag: "课程作业已核对结果",
+    result: "4600", unit: "mm",
+    interactive: true,
+    note: "知识提示（口径说明）：中间支座第一排负筋伸出长度按支座两侧净跨的较大值取 ln/3（第二排 ln/4）。本题为第一排负筋，两侧净跨相等，下方按原题列式演示，结果保持作业核对值 4600mm 不变。端支座负筋伸出长度取本跨净跨 ln 的 1/3（第一排），与中间支座取两侧较大净跨相区别。",
+    steps: [
+      { t: "第一步：认筋。③轴是中间支座，支座负筋布置在梁上部、横跨支座两侧，主要承受支座处的负弯矩。" },
+      { t: "第二步：定构成。中间支座负筋长度 = 向左跨的伸出长度 + 支座宽度 + 向右跨的伸出长度；伸出长度按相邻跨净跨的 1/3 计（演示列式）。",
+        f: "L = ln1/3 + 支座宽 + ln2/3" },
+      { t: "第三步：改一改下面的演示参数，列式和结果会实时重算；参数恢复默认时，结果与作业核对值 4600mm 一致。" }
+    ],
+    basis: "22G101-1 梁支座负筋伸出长度构造要求"
+  },
+  {
+    id: "fujin4",
+    title: "梁 · ④轴支座负筋长度",
+    tag: "课程作业已核对结果",
+    result: "2950", unit: "mm",
+    steps: [
+      { t: "第一步：认筋。④轴支座负筋同样位于梁上部支座处，先在原位标注里找到它对应的那一跨。" },
+      { t: "第二步：定构成。支座负筋长度 = 伸入相邻跨的长度 + 支座宽度 + 另一侧伸出（或锚固）长度，逐段列清再相加。",
+        f: "L = 伸出长度 + 支座宽 + 锚固（伸出）长度" },
+      { t: "第三步：注意核对伸出长度取的是哪一跨的净跨、按第几排筋取值——这是本题组员最初算错、后来订正过的地方。" },
+      { t: "代入本题数据逐段相加：", f: "L = 2950 mm", fin: true }
+    ],
+    basis: "22G101-1 梁支座负筋伸出长度构造要求"
+  },
+  {
+    id: "xiabu",
+    title: "梁 · 下部筋长度（第二跨）",
+    tag: "课程作业已核对结果",
+    result: "7000", unit: "mm",
+    steps: [
+      { t: "第一步：认筋。题目指定<b>第二跨</b>的下部筋，只算这一跨，不要把其他跨的净跨混进来。" },
+      { t: "第二步：定构成。下部纵筋长度 = 本跨净跨 + 左端锚固长度 + 右端锚固长度。",
+        f: "L = ln（本跨净跨）+ 左锚固 + 右锚固" },
+      { t: "第三步：锚固取值。下部筋伸入支座的锚固长度按图集要求取 laE 或 0.5hc + 5d 的较大值，hc 为支座（柱）截面对应方向尺寸。" },
+      { t: "代入第二跨净跨与两端锚固长度：", f: "L = 7000 mm", fin: true }
+    ],
+    basis: "22G101-1 框架梁下部纵向钢筋锚固构造"
+  }
+];
+
+function buildCalcCard(c) {
+  var card = document.createElement("div");
+  card.className = "card";
+  var stepsHtml = c.steps.map(function (s, i) {
+    return '<div class="calc-step' + (s.fin ? " final" : "") + '" data-i="' + i + '">' + s.t +
+      (s.f ? '<span class="f">' + s.f + '</span>' : "") + '</div>';
+  }).join("");
+  card.innerHTML =
+    '<div class="calc-head"><h3>' + c.title + '</h3>' +
+    '<span class="calc-result">' + c.result + ' <small>' + c.unit + '</small></span></div>' +
+    '<p style="margin:6px 0 0"><span class="badge ok">' + c.tag + '</span></p>' +
+    (c.note ? '<p style="margin:10px 0 0;font-size:14.5px;background:var(--surface-2);border-radius:10px;padding:11px 13px">' + c.note + '</p>' : "") +
+    '<div class="calc-steps">' + stepsHtml + '</div>' +
+    (c.interactive ? buildInteractive() : "") +
+    '<div class="calc-ctrl"><button class="btn navy" type="button">下一步</button>' +
+    '<span class="prog">第 0 / ' + c.steps.length + ' 步</span></div>' +
+    '<p class="basis">' + c.basis + '</p>';
+  var shown = 0;
+  var btn = card.querySelector(".calc-ctrl .btn");
+  var prog = card.querySelector(".prog");
+  var stepEls = card.querySelectorAll(".calc-step");
+  btn.addEventListener("click", function () {
+    if (shown < stepEls.length) {
+      stepEls[shown].classList.add("show");
+      shown++;
+      prog.textContent = "第 " + shown + " / " + stepEls.length + " 步";
+      if (shown === stepEls.length) { btn.textContent = "收起"; }
+    } else {
+      stepEls.forEach(function (e) { e.classList.remove("show"); });
+      shown = 0; prog.textContent = "第 0 / " + stepEls.length + " 步";
+      btn.textContent = "下一步";
+    }
+  });
+  if (c.interactive) wireInteractive(card);
+  return card;
+}
+
+function buildInteractive() {
+  return '<div class="inputs">' +
+    '<label>左跨净跨 ln1（mm）<input type="number" id="in-ln1" aria-label="左跨净跨 ln1，单位毫米" value="6000" min="0" step="50"></label>' +
+    '<label>支座宽度（mm）<input type="number" id="in-bw" aria-label="支座宽度，单位毫米" value="600" min="0" step="50"></label>' +
+    '<label>右跨净跨 ln2（mm）<input type="number" id="in-ln2" aria-label="右跨净跨 ln2，单位毫米" value="6000" min="0" step="50"></label>' +
+    '</div>' +
+    '<div class="live-formula" id="live-f">L = 6000/3 + 600 + 6000/3</div>' +
+    '<div class="live-result">L = <em id="live-r">4600</em> mm　<span class="badge ok" id="live-badge">与作业核对结果一致</span></div>' +
+    '<div class="live-warn" id="live-warn" hidden>注意：参数已改动，上方为<b>演示重算结果，非作业原题结果</b>。本题作业核对结果为 4600 mm，把三个参数改回 6000 / 600 / 6000 即恢复一致。</div>' +
+    '<p style="font-size:13.5px;color:var(--muted);margin:8px 0 0">上面三个数是演示参数（净跨除以 3 后取整到整数 mm），默认值正好对应本题；改动任意一个，右上角的作业核对结果不变，下方按同一列式重新计算。</p>';
+}
+function wireInteractive(card) {
+  var ln1 = card.querySelector("#in-ln1"), bw = card.querySelector("#in-bw"), ln2 = card.querySelector("#in-ln2");
+  var f = card.querySelector("#live-f"), r = card.querySelector("#live-r"), badge = card.querySelector("#live-badge");
+  var warn = card.querySelector("#live-warn");
+  function upd() {
+    var a = Math.max(0, parseFloat(ln1.value) || 0);
+    var b = Math.max(0, parseFloat(bw.value) || 0);
+    var c2 = Math.max(0, parseFloat(ln2.value) || 0);
+    var total = Math.round(a / 3) + b + Math.round(c2 / 3);
+    f.textContent = "L = " + a + "/3 + " + b + " + " + c2 + "/3 = " + Math.round(a / 3) + " + " + b + " + " + Math.round(c2 / 3);
+    r.textContent = total;
+    var isDefault = (a === 6000 && b === 600 && c2 === 6000);
+    badge.textContent = isDefault ? "与作业核对结果一致" : "演示重算，非作业原题结果";
+    badge.className = "badge " + (isDefault ? "ok" : "warn");
+    warn.hidden = isDefault;
+  }
+  [ln1, bw, ln2].forEach(function (inp) { inp.addEventListener("input", upd); });
+  upd();
+}
+
+function buildColumnCard() {
+  var card = document.createElement("div");
+  card.className = "card";
+  card.innerHTML =
+    '<div class="calc-head"><h3>柱 · 角筋在基础中的锚固长度</h3>' +
+    '<span class="calc-result">890 <small>mm</small></span></div>' +
+    '<p style="margin:6px 0 0"><span class="badge ok">课程作业已核对结果</span> <span class="badge info">第4题口径对比</span></p>' +
+    '<p style="margin-top:12px">这道题我们组最初选错了：只看到基础高度 hj = 600mm 就直接选了 600mm。错在哪？柱角筋伸进基础后，<b>竖直段要先扣掉保护层，末端还要弯折 15d</b>，只报一个基础高度是不完整的。下面用公式溯源卡把 890 的每一项来历列清：</p>' +
+    '<div class="vs">' +
+      '<div class="col bad"><div class="v-num">600 mm</div><b>只算基础高度 hj</b>' +
+      '<p>只报基础高度，没扣保护层、没算弯折段，锚固不完整 —— 这是最初的错误答案。</p></div>' +
+      '<div class="col good"><div class="v-num">890 mm</div><b>公式溯源：hj − c + 15d</b>' +
+      '<p>代入 hj = 600、保护层 c = 40、角筋 d = 22：600 − 40 + 15×22 = 890mm —— 核对后的正确答案。</p></div>' +
+    '</div>' +
+    '<div class="live-formula">锚固长度 L = hj − c + 15d = 600 − 40 + 15×22 = 560 + 330 = 890 mm</div>' +
+    '<p style="font-size:14.5px;margin:10px 0 0"><b>差值说明：</b>890 比基础高度 600 多出的 290 = 15d − c = 330 − 40，<b>不是 15d 本身</b>（15d = 15×22 = 330mm），不要误读成“15d = 290”。此差值只是本列式的算术分解，不是图集的独立构造公式。</p>' +
+    '<p style="font-size:14.5px;margin:8px 0 0"><b>适用条件：</b>基础高度不满足直锚（hj − c ＜ laE）时，采用弯折 15d 的弯锚做法；满足直锚时构造不同，按图集直锚要求执行。</p>' +
+    '<p style="font-size:14.5px;margin:8px 0 0"><b>15d 的含义：</b>15d 指柱纵筋伸入基础底部后的水平弯折段长度（15×22=330mm），不是基础内总锚固长度。</p>' +
+    '<p style="font-size:14.5px;margin:8px 0 0"><b>口径说明：</b>本卡按课程作业口径列式：直锚判断比较 hj−c 与 laE；更严格的实际下料口径还会扣除基础双向底筋直径（dx、dy）并计入弯曲调整值，本题未含这两项。</p>' +
+    '<div class="calc-steps">' +
+      '<div class="calc-step">第一步：柱纵筋伸入基础，竖直段从基础顶面量到弯折起点，要先扣掉基础底部保护层 c。本题 hj = 600mm、c = 40mm。<span class="f">竖直段 = hj − c = 600 − 40 = 560 mm</span></div>' +
+      '<div class="calc-step">第二步：基础高度不满足直锚（hj − c ＜ laE）时，末端弯折长度取 15d（d 为角筋直径，本题 d = 22mm）。<span class="f">弯折段 = 15d = 15 × 22 = 330 mm</span></div>' +
+      '<div class="calc-step final">第三步：竖直段加弯折段，才是完整的锚固长度。<span class="f">L = (hj − c) + 15d = 560 + 330 = 890 mm</span></div>' +
+    '</div>' +
+    '<div class="calc-ctrl"><button class="btn navy" type="button">下一步</button><span class="prog">第 0 / 3 步</span></div>' +
+    '<p class="basis">22G101-3 独立基础中柱纵筋锚固构造</p>';
+  var shown = 0;
+  var btn = card.querySelector(".calc-ctrl .btn");
+  var prog = card.querySelector(".prog");
+  var stepEls = card.querySelectorAll(".calc-step");
+  btn.addEventListener("click", function () {
+    if (shown < stepEls.length) {
+      stepEls[shown].classList.add("show"); shown++;
+      prog.textContent = "第 " + shown + " / " + stepEls.length + " 步";
+      if (shown === stepEls.length) btn.textContent = "收起";
+    } else {
+      stepEls.forEach(function (e) { e.classList.remove("show"); });
+      shown = 0; prog.textContent = "第 0 / " + stepEls.length + " 步"; btn.textContent = "下一步";
+    }
+  });
+  return card;
+}
+
+(function renderCalcs() {
+  var list = $("#calc-list");
+  CALCS.forEach(function (c) { list.appendChild(buildCalcCard(c)); });
+  list.appendChild(buildColumnCard());
+})();
+
+/* ============ 自测 ============ */
+var QUIZ = [
+  { q: "梁的集中标注中，下列哪一组属于必注内容？",
+    opts: ["梁编号、截面尺寸、箍筋、上部通长筋", "支座负筋的根数", "每一跨的下部筋", "梁的混凝土强度等级"],
+    a: 0, exp: "集中标注必注：梁编号、截面尺寸、箍筋、梁上部通长筋或架立筋（侧面筋、标高高差为选注）；支座负筋和各跨下部筋写在原位标注里。",
+    go: { view: "parse", comp: "beam", seg: 0, label: "去看对应讲解：梁标注解析（集中标注）" } },
+  { q: "箍筋标注 Φ10@100/200(2) 中，“@100/200”表示什么？",
+    opts: ["箍筋长度 100mm、200mm 两种", "加密区间距 100mm、非加密区间距 200mm", "每米 100 根、每两米 200 根", "箍筋直径在 100～200 之间"],
+    a: 1, exp: "@后是间距：斜杠前 100 是加密区间距，斜杠后 200 是非加密区间距，(2) 是双肢箍。",
+    go: { view: "parse", comp: "beam", seg: 2, label: "去看对应讲解：箍筋标注解析" } },
+  { q: "柱纵筋伸入基础采用弯锚时，末端弯折段长度一般取多少？",
+    opts: ["5d", "10d", "15d", "与基础高度相等"],
+    a: 2, exp: "弯折段取 15d（d 为纵筋直径）。锚固长度 = hj − c + 15d，只算基础高度 hj 既没扣保护层、又漏了弯折段——第4题从 600mm 订正为 890mm 就是这个原因。",
+    go: { view: "calc", label: "去看对应讲解：柱角筋锚固计算（公式溯源卡）" } },
+  { q: "板底筋标注 Φ8@150 应怎样识读？",
+    opts: ["钢筋长 8m、共 150 根", "直径 8mm、间距 150mm 的板底受力筋", "直径 150mm、间距 8mm", "8 根钢筋、总长 150mm"],
+    a: 1, exp: "Φ 后数字是直径（mm），@ 后数字是间距（mm）：直径 8mm、间距 150mm，布置在板底。",
+    go: { view: "parse", comp: "board", seg: 2, label: "去看对应讲解：板底筋标注解析" } },
+  { q: "独立基础代号 DJj1 中，“j”表示什么？",
+    opts: ["基础埋深等级", "钢筋等级", "锥形", "阶梯形"],
+    a: 3, exp: "DJ 是普通独立基础，下标 j 表示阶梯形，z 表示锥形；DJj1 即阶梯形普通独立基础，编号 1。",
+    go: { view: "parse", comp: "foundation", seg: 1, label: "去看对应讲解：独立基础标注解析" } },
+  { q: "原位标注与集中标注内容不一致时，应以哪个为准？",
+    opts: ["集中标注", "原位标注", "数值较大的", "听施工人员安排"],
+    a: 1, exp: "平法规则：原位标注是针对某一跨、某一支座的“特殊值”，取值优先于集中标注的“通用值”。",
+    go: { view: "guide", comp: "beam", label: "去看对应讲解：梁识图向导（原位优先）" } }
+];
+var quizState = { done: 0, score: 0 };
+function renderQuiz() {
+  var list = $("#quiz-list"); list.innerHTML = "";
+  quizState = { done: 0, score: 0 };
+  $("#quiz-done").textContent = "0"; $("#quiz-score").textContent = "0";
+  $("#quiz-final").classList.remove("show");
+  QUIZ.forEach(function (item, qi) {
+    var card = document.createElement("div");
+    card.className = "q-card";
+    var opts = item.opts.map(function (o, oi) {
+      return '<button type="button" data-q="' + qi + '" data-o="' + oi + '">' +
+        "ABCD"[oi] + ". " + o + '</button>';
+    }).join("");
+    card.innerHTML = '<p class="q-t">第 ' + (qi + 1) + ' 题 · ' + item.q + '</p>' +
+      '<div class="q-opts">' + opts + '</div>' +
+      '<div class="q-exp" id="qexp-' + qi + '"></div>';
+    list.appendChild(card);
+  });
+  $$("#quiz-list .q-opts button").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var qi = +b.getAttribute("data-q"), oi = +b.getAttribute("data-o");
+      var item = QUIZ[qi];
+      var card = b.closest(".q-card");
+      $$("button", card).forEach(function (x) {
+        x.disabled = true;
+        if (+x.getAttribute("data-o") === item.a) x.classList.add("right");
+      });
+      var right = oi === item.a;
+      if (!right) b.classList.add("wrong");
+      if (right) quizState.score++;
+      quizState.done++;
+      $("#quiz-done").textContent = quizState.done;
+      $("#quiz-score").textContent = quizState.score;
+      var exp = $("#qexp-" + qi);
+      exp.innerHTML = (right ? '<b class="ok">答对了。</b>' : '<b class="no">答错了，正确答案是 ' + "ABCD"[item.a] + '。</b>') + item.exp;
+      if (!right && item.go) {
+        var goBtn = document.createElement("button");
+        goBtn.type = "button";
+        goBtn.className = "btn navy";
+        goBtn.style.cssText = "min-height:44px;padding:8px 16px;font-size:14.5px;margin-top:10px";
+        goBtn.textContent = item.go.label + " →";
+        goBtn.addEventListener("click", function () {
+          var g = item.go;
+          if (g.view === "parse") {
+            parseState.comp = g.comp; parseState.seg = g.seg || 0;
+            renderParseSwitch(); renderParse();
+          } else if (g.view === "guide") {
+            guideState.comp = g.comp || "beam";
+            renderGuideSwitch(); renderGuide();
+          }
+          showView(g.view);
+        });
+        exp.appendChild(document.createElement("br"));
+        exp.appendChild(goBtn);
+      }
+      exp.classList.add("show");
+      if (quizState.done === QUIZ.length) showQuizFinal();
+    });
+  });
+}
+function showQuizFinal() {
+  var s = quizState.score, total = QUIZ.length;
+  var text;
+  if (s === total) text = "全对！集中标注、箍筋间距、锚固弯折、板筋和基础代号都掌握了，这门课的识图基本功过关。";
+  else if (s >= 4) text = "掌握得不错，错题的解析再看一遍，把漏掉的口径补上就稳了。";
+  else if (s >= 2) text = "基础概念有了，但几个关键口径还不牢，建议回到“标注解析”再点一遍对应的标注段。";
+  else text = "别灰心，先去“识图向导”按顺序走一遍梁和柱，再回来重测一次。";
+  $("#quiz-final-score").textContent = s + " / " + total + " 分";
+  $("#quiz-final-text").textContent = text;
+  $("#quiz-final").classList.add("show");
+  $("#quiz-final").scrollIntoView({ behavior: "smooth", block: "center" });
+}
+$("#quiz-reset").addEventListener("click", renderQuiz);
+
+/* ============ 一键演示 ============ */
+var DEMO_STEPS = [
+  { kicker: "开场", dur: 5000, title: "平法识图小助手 · 演示开始",
+    body: "<p>这是第4组运用 AI 工具制作的识图智能体。接下来用一分钟走完它的核心流程：<b>解析一个梁标注 → 跟着向导读图 → 算一根钢筋的长度</b>。</p><p>本段梁的解析与计算依据：22G101-1 梁平法施工图制图规则（其他构件的依据在各自模块内逐条标注）。</p>" },
+  { kicker: "第一步 · 标注解析", dur: 11000, title: "点哪一段，就讲哪一段", cycle: true,
+    body: '<p>下面是框架梁的集中标注，演示会自动逐段高亮——在正式页面里，用手指点任意一段，下方就会弹出这一段的解释。</p>' +
+      '<div class="anno-line" id="demo-segs">' +
+      PARSE_DATA.beam.segs.map(function (s, i) { return '<span class="seg" data-i="' + i + '">' + s.code + '</span>'; }).join("") +
+      '</div><p id="demo-seg-cap" style="margin-top:14px"></p>' },
+  { kicker: "第二步 · 识图向导", dur: 8000, title: "读梁，先后顺序不能乱",
+    body: "<p>向导把课堂上的识图思路排成清单，照着顺序看，就不会漏项：</p>" +
+      '<ol class="steps">' + GUIDE_DATA.beam.steps.map(function (st, i) {
+        return '<li><span class="no">' + (i + 1) + '</span><div><b>' + st[0] + '</b><span>' + st[1] + '</span></div></li>';
+      }).join("") + "</ol>" },
+  { kicker: "第三步 · 钢筋计算", dur: 9000, title: "算一根支座负筋的长度",
+    body: "<p>用课程作业里已核对过的题目：③轴支座负筋。它的长度由三段构成——</p>" +
+      '<div class="live-formula">L = ln1/3 + 支座宽 + ln2/3</div>' +
+      '<div class="live-formula">= 6000/3 + 600 + 6000/3 = 2000 + 600 + 2000</div>' +
+      '<div class="live-result">L = <em>4600</em> mm</div>' +
+      "<p>在正式页面里，这三个参数可以现场修改，列式和结果实时重算——它不是贴图，是真的在算。</p>" },
+  { kicker: "结尾", dur: 6000, title: "演示结束 · 谢谢老师",
+    body: "<p>从只会认构件代号，到能按“集中标注 → 原位标注 → 支座锚固”的顺序读图、能独立列式算钢筋长度，这是我们组这门课最大的收获。</p>" +
+      "<p><b>第4组</b>：刘恒宇（制作与演示）、王绪栋、张立坤、戴长锋、姜萱恒与、杜秉臻、马江涛（参与测试）</p>" }
+];
+var demo = { i: 0, timer: null, segTimer: null, playing: false };
+function demoRender() {
+  var st = DEMO_STEPS[demo.i];
+  $("#demo-bar").style.width = ((demo.i + 1) / DEMO_STEPS.length * 100) + "%";
+  $("#demo-count").textContent = "第 " + (demo.i + 1) + " 步 / 共 " + DEMO_STEPS.length + " 步 · " + st.kicker;
+  $("#demo-stage").innerHTML = '<p class="kicker">' + st.kicker + '</p><h3>' + st.title + '</h3>' + st.body;
+  $("#demo-prev").disabled = demo.i === 0;
+  $("#demo-next").textContent = demo.i === DEMO_STEPS.length - 1 ? "回到第一步" : "下一步";
+  clearInterval(demo.segTimer);
+  if (st.cycle) {
+    var segs = $$("#demo-segs .seg"), cap = $("#demo-seg-cap"), idx = 0;
+    function cyc() {
+      segs.forEach(function (x) { x.classList.remove("on"); });
+      if (segs[idx]) {
+        segs[idx].classList.add("on");
+        var s = PARSE_DATA.beam.segs[idx];
+        cap.innerHTML = "<b>" + s.name + "</b>：" + s.desc;
+      }
+      idx = (idx + 1) % segs.length;
+    }
+    cyc();
+    demo.segTimer = setInterval(cyc, 2100);
+  }
+}
+function demoSchedule() {
+  clearTimeout(demo.timer);
+  if (!demo.playing) return;
+  demo.timer = setTimeout(function () {
+    if (demo.i < DEMO_STEPS.length - 1) { demo.i++; demoRender(); demoSchedule(); }
+    else { demoPause(); }
+  }, DEMO_STEPS[demo.i].dur);
+}
+function demoPlay() { demo.playing = true; $("#demo-play").textContent = "暂停"; demoSchedule(); }
+function demoPause() { demo.playing = false; $("#demo-play").textContent = "继续播放"; clearTimeout(demo.timer); }
+function demoOpen() {
+  demo.i = 0;
+  $("#demo").classList.add("open");
+  document.body.style.overflow = "hidden";
+  demoRender(); demoPlay();
+}
+function demoClose() {
+  demoPause(); clearInterval(demo.segTimer);
+  $("#demo").classList.remove("open");
+  document.body.style.overflow = "";
+}
+$("#btn-demo").addEventListener("click", demoOpen);
+$("#demo-exit").addEventListener("click", demoClose);
+$("#demo-play").addEventListener("click", function () { demo.playing ? demoPause() : demoPlay(); });
+$("#demo-prev").addEventListener("click", function () {
+  if (demo.i > 0) { demo.i--; demoRender(); if (demo.playing) demoSchedule(); }
+});
+$("#demo-next").addEventListener("click", function () {
+  demo.i = demo.i === DEMO_STEPS.length - 1 ? 0 : demo.i + 1;
+  demoRender(); if (demo.playing) demoSchedule();
+});
+
+/* ============ 初始化 ============ */
+renderParseSwitch(); renderParse();
+renderGuideSwitch(); renderGuide();
+renderQuiz();
+</script>
+
+<script>
+"use strict";
+/* =====================================================================
+   智能体内核：通用标注解析器 + 22G101 课程知识库 + 对话引擎（纯前端）
+   ===================================================================== */
+var chatLog = document.getElementById("chat-log");
+var chatBusy = false;
+
+function esc(s) {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+function addMsg(cls, html) {
+  var d = document.createElement("div");
+  d.className = "msg " + cls;
+  d.innerHTML = html;
+  chatLog.appendChild(d);
+  d.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  return d;
+}
+function addUserMsg(text) { addMsg("user", esc(text)); }
+function addBotMsg(html, warn) { return addMsg("bot" + (warn ? " warnbox" : ""), html); }
+
+/* ---------- 正在分析：分步状态 ---------- */
+function showThinking(steps, done) {
+  var box = document.createElement("div");
+  box.className = "thinking";
+  box.innerHTML = "<b>正在分析…</b>" + steps.map(function (s) {
+    return '<span class="t-step">· ' + esc(s) + "</span>";
+  }).join("");
+  chatLog.appendChild(box);
+  box.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  var rows = box.querySelectorAll(".t-step");
+  var i = 0;
+  var iv = setInterval(function () {
+    if (i < rows.length) { rows[i].classList.add("done"); rows[i].textContent = "✓ " + steps[i]; i++; }
+    if (i >= rows.length) {
+      clearInterval(iv);
+      setTimeout(function () { box.remove(); done(); }, 260);
+    }
+  }, 300);
+}
+/* 多条分步消息：逐条出现 */
+function sendSequence(items, idx) {
+  idx = idx || 0;
+  if (idx >= items.length) { chatBusy = false; return; }
+  addBotMsg(items[idx].html, items[idx].warn);
+  setTimeout(function () { sendSequence(items, idx + 1); }, items.length > 1 ? 520 : 0);
+}
+
+/* =====================================================================
+   通用标注解析器
+   支持：梁 KL/WKL/L、柱 KZ、截面 b×h、箍筋 Φd@a/b(肢)、纵筋 nΦd、
+        侧面筋 G/N nΦd、板筋 Φd@s。认不出的段落如实报告，不编造。
+   ===================================================================== */
+var COMP_NAMES = {
+  "WKL": "屋面框架梁", "KL": "框架梁", "KZ": "框架柱",
+  "L": "非框架梁（次梁）", "LB": "楼板", "DJJ": "阶梯形普通独立基础",
+  "DJZ": "锥形普通独立基础", "DJ": "普通独立基础", "BJ": "杯口独立基础"
+};
+function parseAnnotation(raw) {
+  var text = raw.replace(/φ|ϕ/g, "Φ").replace(/＠/g, "@").replace(/；/g, ";")
+    .replace(/[×✕xX\*]/g, "×").replace(/，/g, " ").replace(/,/g, " ").trim();
+  var ctxBoard = /板|底筋|面筋/.test(raw);
+  var ctxTop = /面筋/.test(raw);
+  /* “板底筋/板面筋”等是说明词不是标注段，先摘掉，免得被误报为无法识别 */
+  text = text.replace(/板底筋|板面筋|底筋|面筋|板筋/g, " ");
+  var tokens = text.split(/\s+/).filter(function (t) { return t && t !== "板" && t !== "梁" && t !== "柱"; });
+  /* 把 2Φ20;3Φ20 拆成两段，并保留分号位置信息 */
+  var flat = [];
+  var semiSeen = false;
+  tokens.forEach(function (t) {
+    if (t.indexOf(";") >= 0) {
+      var parts = t.split(";");
+      parts.forEach(function (p, pi) {
+        if (p) flat.push({ t: p, afterSemi: semiSeen });
+        if (pi === 0 && parts.length > 1) { flat.push({ t: ";", semi: true }); semiSeen = true; }
+      });
+    } else flat.push({ t: t, afterSemi: semiSeen });
+  });
+  var segs = [], unknown = [], comp = null, compCode = "";
+  var longBars = [];
+  flat.forEach(function (item) {
+    var t = item.t;
+    if (item.semi) return;
+    var m;
+    if ((m = t.match(/^(WKL|KL|KZ|LB|DJj|DJz|DJ|BJ|L)(\d+)?(?:\((\d+)([ABab])?\))?$/i))) {
+      var code = m[1].toUpperCase().replace("DJJ", "DJJ").replace("DJZ", "DJZ");
+      var key = m[1].toLowerCase() === "djj" ? "DJJ" : (m[1].toLowerCase() === "djz" ? "DJZ" : code);
+      comp = COMP_NAMES[key] || COMP_NAMES[code] || "构件";
+      compCode = t;
+      var d = code + " 是" + comp + "的代号";
+      if (m[2]) d += "，" + m[2] + " 是编号";
+      if (m[3]) d += "；括号里的 (" + m[3] + (m[4] ? m[4].toUpperCase() : "") + ") 表示共 " + m[3] + " 跨" + (m[4] ? "，字母 " + m[4].toUpperCase() + " 表示两端悬挑情况不同（A 一端悬挑、B 两端悬挑）" : "");
+      d += "。先认代号定构件类型，再往下读截面和配筋。";
+      segs.push({ code: t, name: "构件代号" + (m[2] ? " · 编号" : "") + (m[3] ? " · 跨数" : ""), desc: d, basis: "22G101-1 平法制图规则（构件代号）" });
+    }
+    else if ((m = t.match(/^(\d+)×(\d+)$/))) {
+      var isCol = comp && comp.indexOf("柱") >= 0;
+      segs.push({ code: t, name: "截面尺寸 b×h",
+        desc: (isCol ? "柱" : "构件") + "截面宽 b = " + m[1] + "mm、高 h = " + m[2] + "mm。" + (isCol ? "读柱截面要结合轴线分清 b、h 各对应哪个方向，方向反了角筋位置就错了。" : "截面尺寸是取保护层、锚固长度中 hc 等数值的参照，算钢筋前必须先确认。"),
+        basis: "22G101-1 平法制图规则（截面注写）" });
+    }
+    else if ((m = t.match(/^Φ(\d+)@(\d+)(?:\/(\d+))?\((\d+)\)$/))) {
+      segs.push({ code: t, name: "箍筋：直径 · 间距 · 肢数",
+        desc: "箍筋直径 " + m[1] + "mm；" + (m[3] ? "@" + m[2] + "/" + m[3] + " 表示加密区间距 " + m[2] + "mm、非加密区间距 " + m[3] + "mm（斜杠前加密、后非加密）" : "@" + m[2] + " 表示全长间距 " + m[2] + "mm") + "；(" + m[4] + ") 表示 " + m[4] + " 肢箍" + (m[4] === "2" ? "（双肢箍）" : m[4] === "4" ? "（四肢箍）" : "") + "。梁端、柱端靠近节点的一段是加密区，抗剪要求更高。",
+        basis: "22G101-1 平法制图规则及箍筋加密区构造要求" });
+    }
+    else if ((m = t.match(/^Φ(\d+)@(\d+)(?:\/(\d+))?$/))) {
+      if (ctxBoard || (!comp && !m[3])) {
+        segs.push({ code: t, name: ctxTop ? "板面筋（贯通筋 T）" : "板底筋（贯通筋 B）",
+          desc: "钢筋直径 " + m[1] + "mm、间距 " + m[2] + "mm" + (m[3] ? "（注：板筋一般只注一个间距，出现两个数值请核对是否为箍筋标注）" : "") + "。板筋要分清底筋 B 与面筋 T、分 X 向与 Y 向，方向和上下不能混。底筋识读还要结合 X 向、Y 向标注看方向，仅 Φ8@150 不算完整表达。",
+          basis: "22G101-1 有梁楼盖板平法施工图制图规则" });
+      } else {
+        segs.push({ code: t, name: "箍筋：直径 · 间距",
+          desc: "箍筋直径 " + m[1] + "mm；" + (m[3] ? "加密区间距 " + m[2] + "mm、非加密区间距 " + m[3] + "mm" : "间距 " + m[2] + "mm") + "。这段没写肢数，肢数需看图纸该构件的截面注写或说明确认，我不替你猜。",
+          basis: "22G101-1 平法制图规则及箍筋加密区构造要求" });
+      }
+    }
+    else if ((m = t.match(/^([GN])(\d+)Φ(\d+)$/i))) {
+      var side = m[1].toUpperCase();
+      segs.push({ code: t, name: side === "G" ? "侧面构造钢筋" : "侧面抗扭钢筋",
+        desc: side + " 表示" + (side === "G" ? "构造钢筋" : "抗扭钢筋") + "；" + m[2] + "Φ" + m[3] + " 表示梁两侧共 " + m[2] + " 根、直径 " + m[3] + "mm" + (Number(m[2]) % 2 === 0 ? "，即每侧 " + (Number(m[2]) / 2) + " 根" : "") + "。" + (side === "G" ? "梁腹板高度 hw ≥ 450mm 时需在两侧设置纵向构造钢筋，防侧面裂缝。" : "抗扭钢筋按受扭计算配置，锚固要求同受拉纵筋。") + "易错点：G 为侧面构造钢筋，N 为侧面抗扭钢筋，两者不要混淆。",
+        basis: "22G101-1 梁平法制图规则及侧面纵向钢筋构造要求" });
+    }
+    else if ((m = t.match(/^(\d+)Φ(\d+)$/))) {
+      longBars.push({ token: t, n: m[1], d: m[2], afterSemi: !!item.afterSemi, segRef: null });
+      var ph = { code: t, name: "纵向钢筋", desc: "", basis: "22G101-1 平法制图规则", _bar: longBars[longBars.length - 1] };
+      longBars[longBars.length - 1].segRef = ph;
+      segs.push(ph);
+    }
+    else { unknown.push(t); }
+  });
+  /* 纵筋按上下文定身份 */
+  longBars.forEach(function (b, i) {
+    var pos;
+    if (comp && comp.indexOf("柱") >= 0) pos = i === 0 ? "角筋" : "纵筋";
+    else if (b.afterSemi) pos = "下部筋";
+    else if (longBars.length > 1 && i === 0 && flat.some(function (f) { return f.semi; })) pos = "上部通长筋";
+    else pos = "纵向钢筋";
+    b.segRef.name = pos + " " + b.n + "Φ" + b.d;
+    b.segRef.desc = b.n + " 根、直径 " + b.d + "mm 的纵向钢筋" +
+      (pos === "上部通长筋" ? "，沿梁全长贯通布置在上部角部。分号“;”前面写上部、后面写下部，这是集中标注的固定顺序。" :
+       pos === "下部筋" ? "，布置在梁下部。按本页口径，写在某一跨下部的下部纵筋属原位标注（某跨下部纵筋）、只对该跨有效；它到底属集中还是原位，要看它在图上的注写位置，不能只看数值。" :
+       pos === "角筋" ? "，位于柱截面四角。截面注写时角筋单独注写，其余各边中部筋再分别注写。" :
+       "。它在截面的具体位置要结合这条标注写在集中标注还是原位标注判断：集中标注多为通长筋，原位标注是某一跨/支座的局部筋。");
+  });
+  return { segs: segs, unknown: unknown, comp: comp, hasContent: segs.length > 0 };
+}
+
+/* =====================================================================
+   22G101 课程知识库（关键词匹配；依据只写图集分册/规则层级，不编页码）
+   ===================================================================== */
+var KB = [
+  { keys: ["集中标注", "必注", "包含什么", "都有什么", "内容"],
+    title: "集中标注包含什么",
+    steps: ["梁集中标注分为<b>必注内容</b>和<b>选注内容</b>两部分。",
+      "必注：①构件编号（含跨数）②截面尺寸 b×h ③箍筋（直径、间距、肢数）④上部通长筋或架立筋。",
+      "选注：侧面构造/抗扭钢筋、梁顶面标高高差——有才写，没写不等于没有，要结合原位标注和图纸说明看。各跨下部筋、支座负筋不在集中标注里，写在原位标注中。",
+      "一句话记忆：集中标注写的是这根构件<b>全长通用的值</b>。"],
+    basis: "22G101-1 梁平法施工图制图规则（集中标注）" },
+  { keys: ["原位标注", "不一致", "听谁的", "为准", "优先"],
+    title: "原位标注优先原则",
+    steps: ["集中标注是<b>通用值</b>：对整根构件都有效。",
+      "原位标注是<b>特殊值</b>：只对它标注的那一跨、那个支座有效，比如支座负筋、某跨下部筋。",
+      "同一根梁、同一项目冲突时，<b>以原位标注为准</b>——这是平法制图规则明确的取值顺序，考试和作业都按这个判。",
+      "所以读梁的顺序是：先集中标注拿通用值，再逐跨用原位标注覆盖核对。"],
+    basis: "22G101-1 平法制图规则（原位标注取值优先）" },
+  { keys: ["加密区", "箍筋加密"],
+    title: "箍筋加密区怎么识读",
+    steps: ["标注 Φ10@100/200 里，斜杠<b>前</b>的 100 是加密区间距，<b>后</b>面的 200 是非加密区间距，顺序不能反。",
+      "梁的加密区在<b>梁端靠近支座</b>的范围，柱的加密区在<b>节点上下及柱端</b>范围——识图时先定位加密区在哪，再核对间距。",
+      "加密区长度的具体取值与抗震等级、净高等有关，要按图集构造要求并结合图纸抗震等级确认；本工具不替你定具体数值。",
+      "(2)、(4) 是肢数：双肢箍、四肢箍，数肢数要看截面图箍筋的竖直边数。",
+      "本页只识读箍筋间距；加密区实际长度要按抗震等级、梁高等构造条件另行确定。"],
+    basis: "22G101-1 箍筋加密区构造要求（识读要点）" },
+  { keys: ["lae", "la", "锚固长度", "锚固"],
+    title: "锚固与 laE 的概念",
+    steps: ["纵筋伸入支座不能“放进去就行”，必须有足够的<b>锚固长度</b>，钢筋才能把力传给混凝土。",
+      "<b>la</b> 是受拉钢筋的基本锚固长度相关取值，<b>laE</b> 是抗震锚固长度，在 la 基础上按抗震等级修正——本课程梁、柱纵筋锚固大多按 laE 取值。",
+      "具体数值由钢筋种类、直径、混凝土强度等级和抗震等级共同决定，<b>查图集受拉钢筋锚固长度表</b>得到，我不会凭空报一个数。",
+      "直锚长度不够时改<b>弯锚</b>：柱角筋在基础中的锚固长度 = hj − c + 15d——那道题只报 hj = 600mm，就是漏算了扣保护层与加 15d 两项，订正后为 890mm。"],
+    basis: "22G101-1 纵向受力钢筋锚固构造（概念层）；柱筋在基础中的锚固另见 22G101-3 独立基础中柱纵筋锚固构造" },
+  { keys: ["保护层"],
+    title: "混凝土保护层",
+    steps: ["保护层是<b>最外层钢筋外边缘到混凝土表面的距离</b>，注意是最外层钢筋——梁、柱一般就是箍筋的外皮。",
+      "它的作用是防锈蚀、保证钢筋与混凝土共同工作和耐火，厚度按构件所处环境类别查设计规范与图纸说明取值。",
+      "算钢筋长度和定位箍筋时都要先扣保护层：比如截面 300 宽、保护层 c，箍筋外皮尺寸就是 300 − 2c。",
+      "不同构件、不同环境类别取值不同，以图纸结构说明为准，不要套一个固定数到所有构件上。"],
+    basis: "22G101-1 总则及混凝土保护层构造要求（概念层）" },
+  { keys: ["梁", "识图顺序", "怎么看梁", "读梁"],
+    title: "梁的识图顺序",
+    steps: ["①先看<b>集中标注</b>：编号、跨数、截面、箍筋、上部通长筋——拿到这根梁的“身份证”。",
+      "②再看<b>原位标注</b>：逐跨核对支座负筋和各跨下部筋，与集中标注不一致以原位为准。",
+      "③核对<b>跨数与截面</b>：括号里的跨数要和平面图实际跨数对上，b×h 别看反。",
+      "④最后结合<b>支座核对锚固</b>：纵筋伸入支座的长度、弯锚的 15d 弯折段都别漏。"],
+    basis: "22G101-1 梁平法施工图制图规则" },
+  { keys: ["柱", "识图顺序", "怎么看柱", "读柱"],
+    title: "柱的识图顺序",
+    steps: ["①先看<b>编号与截面</b>：KZ 是框架柱，b×h 分别对应哪条轴线方向先分清。",
+      "②看<b>全部纵筋</b>：先认四角角筋，再逐边数中部筋，根数直径逐边核对。",
+      "③看<b>箍筋与加密区</b>：直径、间距、肢数，加密区在节点上下和柱端。",
+      "④落脚到<b>连接与锚固</b>：纵筋在楼层处怎么连接、向下怎么锚入基础。"],
+    basis: "22G101-1 柱平法施工图制图规则" },
+  { keys: ["板", "识图顺序", "怎么看板", "读板"],
+    title: "板的识图顺序",
+    steps: ["①先看<b>板块编号与板厚 h</b>，这是读板的第一步。",
+      "②看<b>贯通底筋 B</b>：分 X 向、Y 向逐向核对直径和间距。",
+      "③看<b>贯通面筋 T</b>：同样分两个方向；底筋和面筋千万不能混。",
+      "④看<b>支座原位标注</b>：支座上部筋（负筋）及伸出长度逐个支座核对。"],
+    basis: "22G101-1 有梁楼盖板平法施工图制图规则" },
+  { keys: ["基础", "识图顺序", "怎么看基础", "读基础", "独立基础"],
+    title: "基础的识图顺序（独立基础）",
+    steps: ["①先看<b>编号与类型</b>：DJ 普通独立基础，下标 j 阶梯形、z 锥形，先定性再读数。",
+      "②看<b>平面尺寸</b>：底面长、宽；阶梯形还要逐阶看平面尺寸。",
+      "③看<b>竖向尺寸</b>：各阶高度之和是基础总高度 hj，它是柱插筋锚固计算的直接依据。",
+      "④看<b>底板配筋</b>并核对<b>柱插筋锚固</b>：直锚段加 15d 弯折段要算全，只算基础高度不完整。"],
+    basis: "22G101-3 独立基础平法施工图制图规则" },
+  { keys: ["支座负筋", "负筋"],
+    title: "支座负筋是什么",
+    steps: ["支座负筋布置在<b>梁上部、支座处</b>，主要承受支座处的负弯矩，所以叫“负筋”。",
+      "它在<b>原位标注</b>里注写，只在支座附近一段有效，不是全长贯通的——和上部通长筋要分清。",
+      "长度构成：中间支座负筋 = 向左跨伸出 + 支座宽 + 向右跨伸出，伸出长度按相邻跨净跨的一定比例取（本页计算演示按 1/3 计）。",
+      "想动手算？在对话里输入“帮我算支座负筋：左跨净跨6000，支座宽600，右跨净跨6000”即可。"],
+    basis: "22G101-1 梁支座负筋构造要求" },
+  { keys: ["通长筋", "架立筋"],
+    title: "通长筋与架立筋",
+    steps: ["<b>通长筋</b>沿构件全长贯通布置：梁上部通长筋在上部两角，写在集中标注里。下部筋要看注写位置：写在某一跨下部的（如 4Φ25）是<b>原位标注（某跨下部纵筋）</b>，只对该跨有效，不能默认当成集中标注的全长通长筋。",
+      "通长筋既受力又起骨架作用，直径一般与支座负筋相同或按构造要求配置。",
+      "<b>架立筋</b>只起固定箍筋的骨架作用、不受力，标注时写在括号里，如 2Φ12——看到括号就要意识到它和通长筋性质不同。",
+      "区分口诀：贯通且受力是通长筋，只搭骨架是架立筋。"],
+    basis: "22G101-1 梁平法施工图制图规则（集中标注）" },
+  { keys: ["你好", "您好", "hi", "hello", "你是谁", "能做什么", "功能"],
+    title: "你好，我是平法识图小助手",
+    steps: ["我是第4组运用 AI 工具制作的识图智能体（纯前端规则 + 课程知识库版），我能做三件事：",
+      "①<b>解析标注</b>：把一条平法标注发给我，如 <span class='mono'>KL5(2) 250×600 Φ8@100/200(2) 2Φ20;3Φ20</span>，我逐段拆给你看；",
+      "②<b>回答课程问题</b>：集中标注、原位标注、加密区、锚固 laE、保护层、各构件识图顺序等，直接用一句话问我；",
+      "③<b>算支座负筋</b>：说“帮我算支座负筋：左跨净跨…，支座宽…，右跨净跨…”，我现场列式。",
+      "知识库之外的问题我不会编，会如实告诉你去查图集对应章节。"],
+    basis: "本智能体功能说明" }
+];
+function kbSearch(q) {
+  var s = q.toLowerCase().replace(/\s+/g, "");
+  var best = null, bestScore = 0;
+  KB.forEach(function (e) {
+    var sc = 0;
+    e.keys.forEach(function (k) { if (s.indexOf(k.toLowerCase()) >= 0) sc += k.length; });
+    if (sc > bestScore) { bestScore = sc; best = e; }
+  });
+  return bestScore > 0 ? best : null;
+}
+
+/* ---------- 对话内计算：支座负筋 ---------- */
+function calcFujin(a, b, c) {
+  var total = Math.round(a / 3) + b + Math.round(c / 3);
+  var isDefault = (a === 6000 && b === 600 && c === 6000);
+  var html = '<span class="m-title">支座负筋长度计算（演示列式）</span>' +
+    '构成：左跨伸出 ln1/3 + 支座宽 + 右跨伸出 ln2/3' +
+    '<div class="live-formula">L = ' + a + '/3 + ' + b + ' + ' + c + '/3 = ' + Math.round(a / 3) + ' + ' + b + ' + ' + Math.round(c / 3) + '</div>' +
+    '<div class="live-result">L = <em>' + total + '</em> mm</div>' +
+    (isDefault
+      ? '<p style="margin:6px 0 0"><span class="badge ok">与作业核对结果 4600 mm 一致</span></p>'
+      : '<p style="margin:6px 0 0"><span class="badge warn">演示重算，非作业原题结果</span>　本题作业核对结果为 4600 mm（参数 6000 / 600 / 6000）。</p>') +
+    '<p class="basis">22G101-1 梁支座负筋伸出长度构造要求</p>';
+  return html;
+}
+function tryCalcFromText(q) {
+  if (!/算|计算/.test(q) || !/负筋/.test(q)) return null;
+  var nums = (q.match(/\d+(?:\.\d+)?/g) || []).map(Number);
+  if (nums.length >= 3) return { a: nums[0], b: nums[1], c: nums[2] };
+  return { useForm: true };
+}
+
+/* ---------- 对话路由 ---------- */
+function looksLikeAnnotation(q) {
+  return /Φ/.test(q) || /\b(KL|WKL|KZ|L|LB|DJ)\d/i.test(q) || /\d+\s*[×xX]\s*\d+/.test(q) || /\d+@\d+/.test(q);
+}
+function handleChat(rawText) {
+  var q = rawText.trim();
+  if (!q || chatBusy) return;
+  chatBusy = true;
+  addUserMsg(q);
+
+  var calcReq = tryCalcFromText(q);
+  if (calcReq) {
+    showThinking(["识别意图：钢筋长度计算", "提取支座负筋的三个参数", "按列式 L = ln1/3 + 支座宽 + ln2/3 计算"], function () {
+      if (calcReq.useForm) {
+        var a = Math.max(0, parseFloat(document.getElementById("cc-ln1").value) || 0);
+        var b = Math.max(0, parseFloat(document.getElementById("cc-bw").value) || 0);
+        var c = Math.max(0, parseFloat(document.getElementById("cc-ln2").value) || 0);
+        sendSequence([{ html: "你没给参数，我先用下方计算工具里的当前值（" + a + " / " + b + " / " + c + "）算一次，也可以直接在消息里把三个数发给我。" },
+          { html: calcFujin(a, b, c) }]);
+      } else {
+        document.getElementById("cc-ln1").value = calcReq.a;
+        document.getElementById("cc-bw").value = calcReq.b;
+        document.getElementById("cc-ln2").value = calcReq.c;
+        sendSequence([{ html: calcFujin(calcReq.a, calcReq.b, calcReq.c) }]);
+      }
+    });
+    return;
+  }
+
+  if (looksLikeAnnotation(q)) {
+    showThinking(["识别构件代号与标注类型", "按平法制图规则逐段拆分", "逐段匹配含义与依据"], function () {
+      var r = parseAnnotation(q);
+      var items = [];
+      if (r.hasContent) {
+        items.push({ html: '<span class="m-title">解析完成' + (r.comp ? "：这是一条关于「" + esc(r.comp) + "」的标注" : "") + '</span>共拆出 ' + r.segs.length + ' 段，下面逐段讲——点不动的那种静态文字不算智能体，这才是。' });
+        r.segs.forEach(function (s) {
+          items.push({ html: '<span class="m-title"><span class="mono" style="color:var(--accent)">' + esc(s.code) + '</span>　' + esc(s.name) + '</span>' + esc(s.desc) + '<p class="basis">' + esc(s.basis) + '</p>' });
+        });
+      }
+      if (r.unknown.length) {
+        items.push({ warn: true, html: '<span class="m-title">有 ' + r.unknown.length + ' 段我没认出来，不编答案</span>没认出的段落：<span class="mono">' + esc(r.unknown.join("、")) + '</span>。请对照正确格式检查：梁 <span class="mono">KL5(2) 250×600 Φ8@100/200(2) 2Φ20;3Φ20</span>；柱 <span class="mono">KZ2 600×600 4Φ22 Φ10@100/200</span>；板 <span class="mono">板底筋 Φ8@150</span>。常见问题：直径符号要用 Φ、截面用 ×、各段之间要有空格、分号前是上部筋后是下部筋。' });
+      }
+      if (!r.hasContent && !r.unknown.length) {
+        items.push({ warn: true, html: "这条输入里我没有拆出任何可识别的标注段。正确格式示例：<span class='mono'>KL5(2) 250×600 Φ8@100/200(2) 2Φ20;3Φ20</span>" });
+      }
+      if (!items.length) items.push({ warn: true, html: "没能解析这条输入，请按页面下方给出的格式示例再试一次。" });
+      sendSequence(items);
+    });
+    return;
+  }
+
+  showThinking(["识别问题意图", "在 22G101 课程知识库中匹配", "组织分步回答"], function () {
+    var hit = kbSearch(q);
+    if (hit) {
+      /* 知识库条目为页面内写死的可信内容，steps 含 <b> 等排版标签，直接使用 */
+      var items = [{ html: '<span class="m-title">' + hit.title + '</span>' + hit.steps[0] }];
+      for (var j = 1; j < hit.steps.length; j++) items.push({ html: hit.steps[j] });
+      items.push({ html: '<p class="basis" style="border:none;padding:0;margin:0">依据 ' + hit.basis + '（只注图集分册与规则层级，不编页码）</p>' });
+      sendSequence(items);
+    } else {
+      sendSequence([{ warn: true, html: '<span class="m-title">这个问题我答不了——说实话</span>它超出了我内置的课程知识库范围，我不会编一个答案给你。建议查 <b>22G101 对应章节</b>（柱、梁、板在 -1，楼梯在 -2，基础在 -3），或课后请教庄云娇老师。<br>我能答的有：集中标注包含什么、原位标注优先原则、箍筋加密区、锚固 laE、保护层、梁/柱/板/基础的识图顺序、支座负筋、通长筋与架立筋；也能解析标注、算支座负筋，换个问法试试。' }]);
+    }
+  });
+}
+
+/* ---------- 对话初始化与事件 ---------- */
+addBotMsg('<span class="m-title">你好，我是平法识图小助手</span>把一条课程覆盖的常见平法标注发给我，我现场逐段解析；问我课程问题，我查内置知识库分步回答；让我算支座负筋，我现场列式。认不出的、不会的、复杂或库外的，我都会如实说，并提示你查图集 / 人工复核。');
+addBotMsg('先试试上面任意一个快捷问题，或者直接在下面输入框里打一条<b>不在示例里的新标注</b>，比如 <span class="mono">KL3(1) 200×500 Φ8@100/200(2) 2Φ18;3Φ18</span>。');
+document.getElementById("chat-form").addEventListener("submit", function (e) {
+  e.preventDefault();
+  var inp = document.getElementById("chat-input");
+  var v = inp.value;
+  if (!v.trim() || chatBusy) return;
+  inp.value = "";
+  handleChat(v);
+});
+$$("#view-chat [data-ask]").forEach(function (b) {
+  b.addEventListener("click", function () { handleChat(b.getAttribute("data-ask")); });
+});
+document.getElementById("cc-btn").addEventListener("click", function () {
+  if (chatBusy) return;
+  var a = Math.max(0, parseFloat(document.getElementById("cc-ln1").value) || 0);
+  var b = Math.max(0, parseFloat(document.getElementById("cc-bw").value) || 0);
+  var c = Math.max(0, parseFloat(document.getElementById("cc-ln2").value) || 0);
+  chatBusy = true;
+  addUserMsg("帮我算支座负筋：左跨净跨" + a + "，支座宽" + b + "，右跨净跨" + c);
+  showThinking(["识别意图：钢筋长度计算", "读取计算工具中的三个参数", "按列式计算"], function () {
+    sendSequence([{ html: calcFujin(a, b, c) }]);
+  });
+});
+</script>
+      <script>
+    "use strict";
+    /* Liquid Glass dynamic highlight: pointer-tracked specular + gentle scroll drift.
+       Purely visual; does not touch any content or agent logic.
+       Drives the --mx / --my / --hl variables consumed by the
+       .glass::after / .card::after / .feat::after specular layers:
+       moving the pointer (or a touch) over a glass panel positions the
+       highlight at the pointer and fades it in (--hl: 1); leaving the
+       panel fades it out (--hl: 0). Under prefers-reduced-motion the
+       dynamic highlight and the scroll drift stay off (static glass). */
+    (function () {
+      var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      var targets = ".glass, .card, .feat, .hero, .anno-box, .diagram-wrap, .q-card, .demo-stage";
+      var current = null;   /* glass element currently lit */
+      var pending = null;   /* latest pointer sample awaiting a frame */
+      var ticking = false;
+
+      function findTarget(node) {
+        return node && node.closest ? node.closest(targets) : null;
+      }
+      function light(el, x, y) {
+        var r = el.getBoundingClientRect();
+        if (!r.width || !r.height) return;
+        el.style.setProperty("--mx", ((x - r.left) / r.width * 100) + "%");
+        el.style.setProperty("--my", ((y - r.top) / r.height * 100) + "%");
+        el.style.setProperty("--hl", "1");
+      }
+      function unlight(el) {
+        if (el) el.style.setProperty("--hl", "0");
+      }
+      function apply() {
+        ticking = false;
+        if (!pending) return;
+        var p = pending; pending = null;
+        if (p.el !== current) { unlight(current); current = p.el; }
+        if (current) light(current, p.x, p.y);
+      }
+      function queue(el, x, y) {
+        pending = { el: el, x: x, y: y };
+        if (!ticking) { ticking = true; requestAnimationFrame(apply); }
+      }
+      function clearCurrent() {
+        pending = null;
+        unlight(current);
+        current = null;
+      }
+
+      if (!reduce) {
+        /* mouse / pen: follow the pointer, fade in on entry, out on exit */
+        document.addEventListener("pointermove", function (e) {
+          if (e.pointerType === "touch") return; /* touch handled below */
+          queue(findTarget(e.target), e.clientX, e.clientY);
+        }, { passive: true });
+        document.addEventListener("pointerout", function (e) {
+          if (e.pointerType === "touch") return;
+          var el = findTarget(e.target);
+          if (el && el === current && !(e.relatedTarget && el.contains(e.relatedTarget))) clearCurrent();
+        }, { passive: true });
+        document.addEventListener("pointercancel", clearCurrent, { passive: true });
+        document.documentElement.addEventListener("pointerleave", clearCurrent, { passive: true });
+        document.addEventListener("pointerdown", function (e) {
+          if (e.pointerType === "touch") return;
+          var el = findTarget(e.target);
+          if (!el) return;
+          if (el !== current) { unlight(current); current = el; }
+          light(el, e.clientX, e.clientY);
+        }, { passive: true });
+
+        /* touch: touchstart / touchmove do the same job with touch points */
+        function onTouch(e) {
+          var t = e.touches && e.touches[0];
+          if (!t) return;
+          var node = document.elementFromPoint ? document.elementFromPoint(t.clientX, t.clientY) : t.target;
+          queue(findTarget(node) || findTarget(t.target), t.clientX, t.clientY);
+        }
+        document.addEventListener("touchstart", onTouch, { passive: true });
+        document.addEventListener("touchmove", onTouch, { passive: true });
+        document.addEventListener("touchend", clearCurrent, { passive: true });
+        document.addEventListener("touchcancel", clearCurrent, { passive: true });
+
+        /* gentle parallax drift of the ambient orbs while scrolling */
+        var orbs = document.querySelectorAll(".bg-scene .orb");
+        var sTick = false;
+        window.addEventListener("scroll", function () {
+          if (sTick) return;
+          sTick = true;
+          requestAnimationFrame(function () {
+            sTick = false;
+            var y = window.scrollY || 0;
+            if (orbs[0]) orbs[0].style.translate = "0 " + (y * -0.05) + "px";
+            if (orbs[1]) orbs[1].style.translate = "0 " + (y * 0.04) + "px";
+            if (orbs[2]) orbs[2].style.translate = "0 " + (y * -0.03) + "px";
+          });
+        }, { passive: true });
+      }
+    })();
+    </script>
+  </body>
+</html>
